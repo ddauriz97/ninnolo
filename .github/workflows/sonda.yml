@@ -1,0 +1,31 @@
+name: Sonda
+on:
+  push:
+    branches: [sonda-ios]
+permissions:
+  contents: read
+jobs:
+  ios:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-26, macos-14]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - run: |
+          mkdir p && cd p
+          cat > Podfile <<'P'
+          platform :ios, '15.1'
+          install! 'cocoapods', :integrate_targets => false
+          target 'x' do
+            pod 'JitsiWebRTC', '~> 155.0'
+          end
+          P
+          pod install | tail -5
+          H=$(find Pods/JitsiWebRTC -path '*ios-arm64/*' -name Headers | head -1)
+          ls "$H"
+          for f in RTCAudioTrack RTCAudioSource RTCAudioRenderer RTCAudioDevice RTCDefaultAudioProcessingModule RTCAudioCustomProcessingDelegate RTCAudioBuffer RTCAudioDeviceModule RTCCVPixelBuffer RTCAudioProcessingModule; do
+            [ -f "$H/$f.h" ] && echo "=== $f" && grep -v '^ \*\|^/\*' "$H/$f.h"
+          done
+          grep -n "initWith" "$H/RTCPeerConnectionFactory.h"
