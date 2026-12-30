@@ -130,7 +130,7 @@ export function Review(p: {
           <Button
             grow
             plain
-            label="Rumore prima"
+            label="Prima"
             disabled={!events.length}
             onPress={() => jump(before.find((e) => e.start - RUN_UP < at.current - 2000))}
           />
@@ -143,7 +143,7 @@ export function Review(p: {
           <Button
             grow
             plain
-            label="Rumore dopo"
+            label="Dopo"
             disabled={!events.length}
             onPress={() => jump(events.find((e) => e.start - RUN_UP > at.current + 500))}
           />

@@ -42,6 +42,8 @@ export const Timeline = forwardRef<
   const [at, setAt] = useState(log.levels.length * 1000);
   const dragging = useRef(false);
   const atEnd = useRef(true);
+  // Fissa: se cambiasse a ogni secondo riporterebbe la vista alla fine.
+  const first = useRef({ x: log.levels.length * PX, y: 0 });
   const seconds = log.levels.length;
   // In diretta conta il passato: la linea sta a destra, non al centro.
   const line = follow ? width - 28 : width / 2;
@@ -95,7 +97,7 @@ export const Timeline = forwardRef<
 
   return (
     <View style={{ gap: 8 }}>
-      <T v="heading" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+      <T v="heading" style={{ textAlign: follow ? 'right' : 'center', fontVariant: ['tabular-nums'] }}>
         {follow && atEnd.current ? 'Ora' : clock(log.startedAt + at, true)}
       </T>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: FLAGS + WAVE + 34 }}>
@@ -113,7 +115,7 @@ export const Timeline = forwardRef<
               paddingLeft: line,
               paddingRight: Math.max(0, width - line - (chunks.length * MINUTE - seconds) * PX),
             }}
-            contentOffset={{ x: seconds * PX, y: 0 }}
+            contentOffset={first.current}
             initialNumToRender={6}
             windowSize={5}
             showsHorizontalScrollIndicator={false}

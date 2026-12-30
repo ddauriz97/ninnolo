@@ -211,7 +211,7 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
         <Notice>Video in pausa: il telefono del bimbo ha lo schermo bloccato. L’audio continua.</Notice>
       )}
 
-      {view?.everLive && <LiveWave feed={feed} threshold={threshold} />}
+      {view?.everLive && !bad && <LiveWave feed={feed} threshold={threshold} />}
       {live && view.micSilent && (
         <Notice>Il microfono del bimbo non capta nulla da un po’. Controlla che non sia coperto.</Notice>
       )}
@@ -225,7 +225,7 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
         <Notice>Memoria quasi piena sul telefono del bimbo: non registra più. L’ascolto continua.</Notice>
       )}
 
-      {log && log.levels.length > 2 && (
+      {log && log.levels.length > 2 && !bad && (
         <View style={{ gap: 12 }}>
           <Timeline log={log} follow onPick={onPick} onEvent={onEvent} />
           {log.segments.length > 0 && (
