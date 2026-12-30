@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo-light.svg" width="128" alt="Icona di Ninnolo: una n che si china su un punto">
+</picture>
+
 # Ninnolo
 
 Baby monitor audio e video per Android e iPhone. Gratis, senza account, pubblicità o server: audio e video
