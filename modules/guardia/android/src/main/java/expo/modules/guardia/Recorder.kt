@@ -371,7 +371,8 @@ class Recorder(private val onSegment: (Segment) -> Unit) {
     fun finish(): Boolean {
       val ok = try {
         muxer.stop()
-        last[0] >= 0 && (!hasVideo || last[1] >= 0)
+        // I ritagli minuscoli tra una fotocamera e l'altra non servono a nessuno.
+        endUs - startUs > 1_000_000 && last[0] >= 0 && (!hasVideo || last[1] >= 0)
       } catch (e: Exception) {
         false
       }

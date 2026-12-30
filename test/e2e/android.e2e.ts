@@ -64,6 +64,11 @@ async function tap(text: string, scroll = false) {
   sh(`input tap ${p![0]} ${p![1]}`);
   await sleep(700);
 }
+/** Dove l'onda si muove, Android non elenca i pulsanti: si tocca per posizione (su 300 punti). */
+async function tapAt(x: number, y: number) {
+  sh(`input tap ${x * 3.6} ${y * 3.6}`);
+  await sleep(700);
+}
 const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
 const probe = (f: string) =>
   JSON.parse(execSync(`ffprobe -v error -show_format -show_streams -count_frames -of json ${f}`, { maxBuffer: 64e6 }).toString());
@@ -130,18 +135,24 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     expect(Number(info.format.duration)).toBeGreaterThan(9);
     execSync('ffmpeg -v error -y -ss 5 -i /tmp/scaricato.mp4 -frames:v 1 /tmp/f.png && convert /tmp/f.png -resize 300x -quality 55 /tmp/f.jpg');
     console.log('\n@@FOTO fotogramma ' + fs.readFileSync('/tmp/f.jpg').toString('base64') + '\n');
-    await tap('Ferma', true);
-    await tap('Ferma').catch(() => {});
-    await tap('FERMA').catch(() => {});
   } finally {
     clearInterval(h);
     p.stop();
   }
+  await sleep(2000);
+  // Un rumore vero nel microfono virtuale non si può fare: si riapre e si guarda l'elenco.
   sh(`am force-stop ${APP}`);
   sh(`monkey -p ${APP} 1`);
+  await tap('Impostazioni');
+  await sleep(1000);
+  shot('impostazioni');
+  await tap('Fatto', true);
   await tap('Registrazioni');
   await sleep(1500);
   shot('registrazioni');
+  await tapAt(90, 131);
+  await sleep(4000);
+  shot('revisione-bimbo');
   expect(crashes()).not.toContain(APP);
 });
 
@@ -209,13 +220,14 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     sh('input swipe 500 1600 500 700 300');
     await sleep(1000);
     shot('genitore-sotto');
-    await tap('Rivedi da qui', true);
+    await tapAt(150, 249);
     await sleep(4000);
     shot('revisione');
-    await tap('Rumore prima');
+    await tapAt(62, 556);
     await sleep(3000);
     shot('revisione-prima');
-    await tap('Torna alla diretta');
+    await tapAt(215, 612);
+    shot('di-nuovo-diretta');
     // Schermo bloccato: il collegamento deve reggere.
     sh('input keyevent 26');
     await sleep(20000);

@@ -79,8 +79,12 @@ export class ParentSession {
       send: (text) => {
         const files = this.link?.files;
         if (files?.readyState !== 'open') return false;
-        files.send(text);
-        return true;
+        try {
+          files.send(text);
+          return true;
+        } catch {
+          return false;
+        }
       },
     });
   }

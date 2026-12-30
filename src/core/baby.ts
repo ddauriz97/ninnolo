@@ -271,7 +271,9 @@ export class BabySession {
     on(c.dc, 'message', (e) => {
       const m = parseJson(e.data);
       if (m?.t === 'pull') {
-        c.dc.send(this.d.log.reply(m.id, m.from, m.rev, this.d.now()));
+        try {
+          c.dc.send(this.d.log.reply(m.id, m.from, m.rev, this.d.now()));
+        } catch {}
         return;
       }
       const command = parseCommand(m);
@@ -285,7 +287,9 @@ export class BabySession {
     on(files, 'message', (e) => {
       const m = parseJson(e.data);
       const reply = m?.t === 'get' ? answerGet(m, this.d.log.segments, this.d.read) : null;
-      if (reply && files.readyState === 'open') files.send(reply);
+      try {
+        if (reply && files.readyState === 'open') files.send(reply);
+      } catch {}
     });
     this.addMic(c.pc);
     // Il canale video c'è sempre, vuoto: così si accende senza rifare il collegamento.

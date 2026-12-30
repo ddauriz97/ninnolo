@@ -23,7 +23,7 @@ export interface TimelineHandle {
 }
 
 /**
- * Cronologia da scorrere: la linea al centro indica l'istante scelto. Sopra l'onda ci
+ * Cronologia da scorrere: la linea fissa indica l'istante scelto. Sopra l'onda ci
  * sono i segni dei rumori, sotto una riga dove esiste un filmato.
  */
 export const Timeline = forwardRef<
@@ -43,6 +43,8 @@ export const Timeline = forwardRef<
   const dragging = useRef(false);
   const atEnd = useRef(true);
   const seconds = log.levels.length;
+  // In diretta conta il passato: la linea sta a destra, non al centro.
+  const line = follow ? width - 28 : width / 2;
   const chunks = useMemo(
     () => Array.from({ length: Math.max(1, Math.ceil(seconds / MINUTE)) }, (_, i) => i),
     [Math.ceil(seconds / MINUTE)],
@@ -105,11 +107,11 @@ export const Timeline = forwardRef<
             extraData={log}
             keyExtractor={String}
             renderItem={render}
-            getItemLayout={(_, i) => ({ index: i, length: CHUNK, offset: width / 2 + i * CHUNK })}
+            getItemLayout={(_, i) => ({ index: i, length: CHUNK, offset: line + i * CHUNK })}
             // L'ultimo minuto può essere incompleto: non si scorre oltre l'ultimo secondo.
             contentContainerStyle={{
-              paddingLeft: width / 2,
-              paddingRight: Math.max(0, width / 2 - (chunks.length * MINUTE - seconds) * PX),
+              paddingLeft: line,
+              paddingRight: Math.max(0, width - line - (chunks.length * MINUTE - seconds) * PX),
             }}
             contentOffset={{ x: seconds * PX, y: 0 }}
             initialNumToRender={6}
@@ -131,7 +133,7 @@ export const Timeline = forwardRef<
         )}
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', left: width / 2 - 1, top: 0, height: FLAGS + WAVE + 8, width: 2, backgroundColor: t.text }}
+          style={{ position: 'absolute', left: line - 1, top: 0, height: FLAGS + WAVE + 8, width: 2, backgroundColor: t.text }}
         />
       </View>
     </View>

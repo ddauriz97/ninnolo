@@ -18,9 +18,10 @@ export class Camera {
   private work: Promise<void> = Promise.resolve();
   private background = false;
   private sub = AppState.addEventListener('change', (s) => {
-    if (s === 'background') this.background = true;
-    else if (s === 'active') this.background = false;
-    else return;
+    const hidden = s === 'background' ? true : s === 'active' ? false : this.background;
+    // Una tendina o un avviso di sistema non toglie la fotocamera: niente riavvio.
+    if (hidden === this.background) return;
+    this.background = hidden;
     this.sync(true);
   });
 
