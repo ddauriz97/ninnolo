@@ -4,7 +4,9 @@
  * Niente setTimeout: a schermo spento Android ferma i timer JavaScript. Il tempo arriva
  * da tick(), chiamato due volte al secondo dal codice nativo.
  */
-import { Heartbeat, IceQueue, Rtc, on, readStats } from './rtc';
+import { Command, Heartbeat, IceQueue, RecordState, Rtc, on, parseCommand, parseJson, readStats } from './rtc';
+import { SessionLog } from './log';
+import { ReadChunk, answerGet } from './transfer';
 import { Message, SecureLine, SocketLike, randomId } from './protocol';
 
 const MAX_LISTENERS = 4;
@@ -40,6 +42,14 @@ export interface BabyDeps {
   /** Su Android lo zero assoluto vuol dire che un'altra app ha preso il microfono. */
   zeroMeansDead: boolean;
   onChange(): void;
+  log: SessionLog;
+  read: ReadChunk;
+  /** Picchi recenti dal microfono, se il telefono li fornisce. */
+  fineLevels(): number[];
+  status(): { zoom: number; record: RecordState };
+  onCommand(c: Exclude<Command, { t: 'watch' }>): void;
+  /** Chiamata a ogni misura; `noisy` è vero finché c'è rumore. */
+  onLevel(noisy: boolean): void;
 }
 
 export class BabySession {
@@ -148,7 +158,11 @@ export class BabySession {
     if (this.polling) return;
     this.polling = true;
     this.measure(now)
-      .then(() => this.broadcast())
+      .then(() => {
+        // Prima il battito: un errore nel diario non deve far suonare l'allarme.
+        this.broadcast();
+        this.d.onLevel(this.d.log.push(this.level, now));
+      })
       // Se la misura fallisce non parte il battito, e il genitore viene avvisato.
       .catch(() => {})
       .then(() => {
@@ -190,15 +204,25 @@ export class BabySession {
     else this.mic = 'ok';
   }
 
+  /** La forma viene dal microfono, l'altezza dalla misura usata per i rumori. */
+  private fine(): number[] {
+    const raw = this.d.fineLevels().slice(-2);
+    const top = Math.max(0, ...raw);
+    if (raw.length < 2 || top === 0) return [this.level, this.level].map(round);
+    return raw.map((v) => round((v / top) * this.level));
+  }
+
   private broadcast() {
     const b = this.d.battery();
     const msg = JSON.stringify({
       t: 'hb',
-      level: Math.round(this.level * 1000) / 1000,
+      level: round(this.level),
       mic: this.mic,
       battery: Math.round(b.level * 100) / 100,
       charging: b.charging,
       video: this.camera ? 'on' : this.cameraPaused ? 'paused' : 'off',
+      fine: this.fine(),
+      ...this.d.status(),
     });
     for (const c of this.conns) {
       try {
@@ -245,9 +269,23 @@ export class BabySession {
     });
     c.dc = c.pc.createDataChannel('battito');
     on(c.dc, 'message', (e) => {
-      if (e.data !== '{"t":"watch","on":true}' && e.data !== '{"t":"watch","on":false}') return;
-      c.watching = e.data.includes('true');
-      this.syncVideo(c);
+      const m = parseJson(e.data);
+      if (m?.t === 'pull') {
+        c.dc.send(this.d.log.reply(m.id, m.from, m.rev, this.d.now()));
+        return;
+      }
+      const command = parseCommand(m);
+      if (command?.t === 'watch') {
+        c.watching = command.on;
+        this.syncVideo(c);
+      } else if (command) this.d.onCommand(command);
+    });
+    // Canale a parte: un filmato in viaggio non deve ritardare il battito.
+    const files = c.pc.createDataChannel('filmati');
+    on(files, 'message', (e) => {
+      const m = parseJson(e.data);
+      const reply = m?.t === 'get' ? answerGet(m, this.d.log.segments, this.d.read) : null;
+      if (reply && files.readyState === 'open') files.send(reply);
     });
     this.addMic(c.pc);
     // Il canale video c'è sempre, vuoto: così si accende senza rifare il collegamento.
@@ -267,6 +305,8 @@ export class BabySession {
     this.d.onChange();
   }
 }
+
+const round = (v: number) => Math.round(v * 1000) / 1000;
 
 function plain(c: any) {
   return { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex };

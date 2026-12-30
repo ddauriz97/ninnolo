@@ -13,6 +13,8 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -24,8 +26,12 @@ object Watchdog {
   var onTick: (() -> Unit)? = null
   var onAlarm: ((Boolean) -> Unit)? = null
 
+  @Volatile
+  var sound = "carillon"
+
   private const val TICK_MS = 500L
   private const val RATE = 22050
+  private const val START_VOLUME = 0.3f
 
   private val handler: Handler by lazy {
     Handler(HandlerThread("guardia").apply { start() }.looper)
@@ -37,12 +43,14 @@ object Watchdog {
   private var lastBeat = 0L
   private var snoozedUntil = 0L
   private var track: AudioTrack? = null
+  private var ringingSince = 0L
 
   private val loop = object : Runnable {
     override fun run() {
       if (!running) return
       val now = SystemClock.elapsedRealtime()
       if (armed && track == null && now >= snoozedUntil && now - lastBeat > timeout) ring()
+      swell(now)
       onTick?.invoke()
       handler.postDelayed(this, TICK_MS)
     }
@@ -94,8 +102,10 @@ object Watchdog {
   fun test(context: Context) {
     app = context.applicationContext
     handler.post {
+      hush()
       ring()
-      handler.postDelayed({ if (!armed) hush() }, 3000)
+      track?.setVolume(0.8f)
+      handler.postDelayed({ if (!armed) hush() }, 4000)
     }
   }
 
@@ -105,6 +115,7 @@ object Watchdog {
 
   private fun ring() {
     if (track != null) return
+    ringingSince = SystemClock.elapsedRealtime()
     try {
       val pcm = tone()
       track = AudioTrack.Builder()
@@ -127,6 +138,7 @@ object Watchdog {
         .apply {
           write(pcm, 0, pcm.size)
           setLoopPoints(0, pcm.size, -1)
+          setVolume(START_VOLUME)
           play()
         }
     } catch (e: Exception) {
@@ -134,8 +146,14 @@ object Watchdog {
       track?.release()
       track = null
     }
-    vibrate(app, longArrayOf(0, 600, 400), 0)
+    vibrate(app, longArrayOf(0, 200, 1600), 0)
     onAlarm?.invoke(true)
+  }
+
+  /** Comincia piano e cresce in 20 secondi: non spaventa, ma non si può ignorare. */
+  private fun swell(now: Long) {
+    val grown = START_VOLUME + (1 - START_VOLUME) * (now - ringingSince) / 20_000f
+    track?.setVolume(min(1f, grown))
   }
 
   private fun hush() {
@@ -150,15 +168,39 @@ object Watchdog {
     onAlarm?.invoke(false)
   }
 
-  /** Due note alternate per un secondo. */
+  /** Suoni dolci, da carillon: ogni nota è (secondi, frequenza, durata, volume). */
+  private fun notes(): Pair<Double, List<DoubleArray>> = when (sound) {
+    "dindon" -> 3.0 to listOf(
+      doubleArrayOf(0.0, 659.3, 1.2, 1.0),
+      doubleArrayOf(0.55, 523.3, 1.6, 0.9)
+    )
+    "gocce" -> 2.6 to listOf(
+      doubleArrayOf(0.0, 880.0, 0.35, 0.8),
+      doubleArrayOf(0.22, 1108.7, 0.35, 0.9),
+      doubleArrayOf(0.44, 1318.5, 0.5, 1.0)
+    )
+    else -> 3.6 to listOf(
+      doubleArrayOf(0.0, 784.0, 0.9, 0.9),
+      doubleArrayOf(0.3, 659.3, 0.9, 0.8),
+      doubleArrayOf(0.6, 784.0, 0.9, 0.9),
+      doubleArrayOf(0.9, 1046.5, 1.6, 1.0)
+    )
+  }
+
   private fun tone(): ShortArray {
-    val half = RATE / 2
-    return ShortArray(RATE) { i ->
-      val freq = if (i < half) 880.0 else 1174.7
-      val pos = i % half
-      val edge = min(1.0, min(pos, half - 1 - pos) / 300.0)
-      (sin(2 * PI * freq * pos / RATE) * edge * 0.9 * Short.MAX_VALUE).toInt().toShort()
+    val (seconds, notes) = notes()
+    val out = DoubleArray((RATE * seconds).toInt())
+    for ((at, freq, length, volume) in notes) {
+      val from = (at * RATE).toInt()
+      for (i in 0 until min(out.size - from, (length * RATE).toInt())) {
+        val t = i / RATE.toDouble()
+        val fade = min(1.0, t / 0.008) * exp(-4.5 * t / length)
+        val wave = sin(2 * PI * freq * t) + 0.3 * exp(-6 * t) * sin(4 * PI * freq * t)
+        out[from + i] += wave * fade * volume
+      }
     }
+    val top = out.maxOf { abs(it) }
+    return ShortArray(out.size) { (out[it] / top * 0.85 * Short.MAX_VALUE).toInt().toShort() }
   }
 
   /** Con uso "sveglia", altrimenti Android blocca la vibrazione delle app in background. */

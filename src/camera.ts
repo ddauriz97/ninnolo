@@ -68,13 +68,17 @@ export class Camera {
       this.stream = await mediaDevices.getUserMedia({
         video: {
           facingMode: this.view.front ? 'user' : 'environment',
-          width: 640,
-          height: 480,
+          // Più grande di quanto si trasmette: lo zoom ritaglia da qui, senza sgranare.
+          width: 1920,
+          height: 1080,
           frameRate: 15,
         },
       });
+      const track = this.stream.getVideoTracks()[0] ?? null;
+      // Zoom e registrazione, nel codice nativo.
+      track?._setVideoEffects(['obiettivo']);
       this.view = { ...this.view, state: 'on', url: this.stream.toURL() };
-      await this.onTrack(this.stream.getVideoTracks()[0] ?? null, false);
+      await this.onTrack(track, false);
     } catch (e: any) {
       const denied = /permission|denied|NotAllowed|Security/i.test(`${e?.name} ${e?.message ?? e}`);
       this.view = { ...this.view, state: denied ? 'denied' : 'error', url: null };

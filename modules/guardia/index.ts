@@ -5,6 +5,15 @@ export type Role = 'baby' | 'parent';
 type Events = {
   onTick: () => void;
   onAlarm: (e: { active: boolean }) => void;
+  /** Un filmato è completo. Tempi in millisecondi dell'orologio di questo telefono. */
+  onSegment: (e: {
+    path: string;
+    kind: 'clip' | 'full';
+    start: number;
+    end: number;
+    bytes: number;
+    video: boolean;
+  }) => void;
 };
 
 declare class Guardia extends NativeModule<Events> {
@@ -16,11 +25,25 @@ declare class Guardia extends NativeModule<Events> {
   beat(): void;
   /** Zittisce l'allarme; se il problema resta, risuona dopo `ms`. */
   snooze(ms: number): void;
+  setSound(name: 'carillon' | 'dindon' | 'gocce'): void;
   testAlarm(): void;
   buzz(): void;
   getAddresses(): string[];
   getBattery(): { level: number; charging: boolean };
   getVolume(): number;
+
+  /** Registra in `folder`: niente, solo i rumori, oppure tutto più i rumori a parte. */
+  record(folder: string, mode: 'no' | 'clip' | 'full', beforeMs: number, afterMs: number): void;
+  /** Chiude i file; al termine sono già arrivati tutti gli onSegment. */
+  recordEnd(): Promise<void>;
+  /** C'è rumore adesso: da ripetere finché dura. */
+  mark(): void;
+  setZoom(factor: number): void;
+  /** Picchi del microfono, uno ogni quarto di secondo, dall'ultima chiamata. */
+  takeLevels(): number[];
+  freeSpace(): number;
+  readChunk(path: string, offset: number, length: number): string | null;
+  writeChunk(path: string, offset: number, data: string): void;
 }
 
 export default requireNativeModule<Guardia>('Guardia');

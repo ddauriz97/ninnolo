@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ninnolo",
     "slug": "ninnolo",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
@@ -93,7 +93,9 @@
           }
         }
       ],
-      "expo-system-ui"
+      "expo-system-ui",
+      "expo-video",
+      "expo-sharing"
     ],
     "userInterfaceStyle": "automatic"
   }

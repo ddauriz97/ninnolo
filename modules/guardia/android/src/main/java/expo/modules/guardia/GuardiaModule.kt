@@ -5,9 +5,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.util.Base64
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -17,14 +21,28 @@ class GuardiaModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("Guardia")
-    Events("onTick", "onAlarm")
+    Events("onTick", "onAlarm", "onSegment")
 
     OnCreate {
       Watchdog.onTick = { sendEvent("onTick", emptyMap<String, Any>()) }
       Watchdog.onAlarm = { active -> sendEvent("onAlarm", mapOf("active" to active)) }
+      Studio.onSegment = { s ->
+        sendEvent(
+          "onSegment",
+          mapOf(
+            "path" to s.path,
+            "kind" to s.kind,
+            "start" to s.startMs.toDouble(),
+            "end" to s.endMs.toDouble(),
+            "bytes" to File(s.path).length().toDouble(),
+            "video" to s.video
+          )
+        )
+      }
     }
 
     OnDestroy {
+      Studio.onSegment = null
       Watchdog.onTick = null
       Watchdog.onAlarm = null
     }
@@ -42,7 +60,37 @@ class GuardiaModule : Module() {
     Function("arm") { ms: Int -> Watchdog.arm(ms.toLong()) }
     Function("beat") { Watchdog.beat() }
     Function("snooze") { ms: Int -> Watchdog.snooze(ms.toLong()) }
+    Function("setSound") { name: String -> Watchdog.sound = name }
     Function("testAlarm") { Watchdog.test(context) }
+
+    Function("record") { folder: String, mode: String, preMs: Int, postMs: Int ->
+      Studio.configure(folder, mode, preMs, postMs)
+    }
+    AsyncFunction("recordEnd") { Studio.finish() }
+    Function("mark") { Studio.recorder.mark() }
+    Function("setZoom") { factor: Double -> Studio.zoom = factor.toFloat().coerceIn(1f, 4f) }
+    Function("takeLevels") { Studio.takeLevels() }
+    Function("freeSpace") { context.filesDir.usableSpace.toDouble() }
+
+    Function("readChunk") { path: String, offset: Double, length: Int ->
+      try {
+        RandomAccessFile(path, "r").use { f ->
+          f.seek(offset.toLong())
+          val data = ByteArray(minOf(length.toLong(), f.length() - offset.toLong()).toInt().coerceAtLeast(0))
+          f.readFully(data)
+          Base64.encodeToString(data, Base64.NO_WRAP)
+        }
+      } catch (e: IOException) {
+        null
+      }
+    }
+    Function("writeChunk") { path: String, offset: Double, data: String ->
+      RandomAccessFile(path, "rw").use { f ->
+        f.setLength(offset.toLong())
+        f.seek(offset.toLong())
+        f.write(Base64.decode(data, Base64.DEFAULT))
+      }
+    }
     Function("buzz") { Watchdog.buzz(context) }
     Function("getAddresses") { addresses() }
 

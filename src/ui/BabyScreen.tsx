@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Linking, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, useMemo } from 'react';
+import { Alert, AppState, Linking, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Brightness from 'expo-brightness';
 import { RTCView } from 'react-native-webrtc';
-import { loadVideoChoice, saveVideoChoice } from '../platform';
+import { LevelFeed } from '../feed';
+import { setSetting, useSettings } from '../settings';
 import { BabyControls, BabyView, startBaby } from '../babyMonitor';
-import { Button, Choice, Notice, Screen, T, Wave } from './kit';
+import { Button, Choice, Notice, Screen, T } from './kit';
+import { LiveWave } from './LiveWave';
 import { QrCode } from './QrCode';
+import { RECORD_HINT, RECORD_OPTIONS } from './SettingsScreen';
+import { ZoomChoice } from './ZoomChoice';
+import { useBack } from './useBack';
 
 function Awake() {
   useKeepAwake();
@@ -55,27 +60,18 @@ function Dark({ onWake }: { onWake: () => void }) {
 export function BabyScreen({ onExit }: { onExit: () => void }) {
   const [view, setView] = useState<BabyView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [video, setVideo] = useState<boolean | null>(null);
+  const { video } = useSettings();
+  const feed = useMemo(() => new LevelFeed(), []);
   const [darkened, setDarkened] = useState(false);
-  const wanted = useRef(true);
   const controls = useRef<BabyControls | null>(null);
   const { width } = useWindowDimensions();
 
   useEffect(() => {
     let gone = false;
-    loadVideoChoice()
-      .then((choice) => {
-        wanted.current = choice;
-        if (!gone) setVideo(choice);
-        return startBaby(choice, (v) => AppState.currentState === 'active' && !gone && setView(v));
-      })
+    startBaby(feed, (v) => AppState.currentState === 'active' && !gone && setView(v))
       .then((c) => {
         if (gone) c.stop();
-        else {
-          controls.current = c;
-          // La scelta può essere cambiata mentre si davano i permessi.
-          c.setVideo(wanted.current);
-        }
+        else controls.current = c;
       })
       .catch((e) => {
         if (gone) return;
@@ -101,13 +97,10 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
     ]);
   };
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (darkened) setDarkened(false);
-      else confirmExit();
-      return true;
-    });
-    return () => sub.remove();
-  });
+    // La scelta può cambiare mentre si danno i permessi, o prima ancora.
+    controls.current?.setVideo(video);
+  }, [video, !!view]);
+  useBack(() => (darkened ? setDarkened(false) : confirmExit()));
 
   if (error) {
     return (
@@ -152,6 +145,7 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
           <View style={{ aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' }}>
             <RTCView streamURL={camera.url} objectFit="contain" mirror={camera.front} style={{ flex: 1 }} />
           </View>
+          <ZoomChoice value={view?.zoom ?? 1} onChange={(z) => controls.current?.setZoom(z)} />
           <Button label="Oscura lo schermo" onPress={() => setDarkened(true)} />
           <Button
             label={camera.front ? 'Usa la fotocamera dietro' : 'Usa la fotocamera davanti'}
@@ -169,7 +163,10 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
       {video && camera?.state === 'error' && (
         <Notice>La fotocamera non parte. Chiudi le altre app che la usano. L’audio funziona comunque.</Notice>
       )}
-      {heard && !video && <Wave levels={view?.levels ?? []} />}
+      {heard && !video && <LiveWave feed={feed} />}
+      {view?.record === 'space' && (
+        <Notice>Memoria quasi piena: la registrazione è ferma. L’ascolto continua.</Notice>
+      )}
       {view && !view.micOk && (
         <Notice>Il microfono non risponde. Chiudi le chiamate e le altre app che lo usano.</Notice>
       )}
@@ -188,20 +185,22 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
         )
       )}
 
-      {video !== null && (
+      <Choice
+        label="Trasmetti"
+        value={video ? 'video' : 'audio'}
+        onChange={(v) => setSetting('video', v === 'video')}
+        options={[
+          { value: 'video', label: 'Video e audio' },
+          { value: 'audio', label: 'Solo audio' },
+        ]}
+      />
+      {view && view.record !== 'space' && (
         <Choice
-          label="Trasmetti"
-          value={video ? 'video' : 'audio'}
-          onChange={(v) => {
-            wanted.current = v === 'video';
-            setVideo(v === 'video');
-            saveVideoChoice(v === 'video');
-            controls.current?.setVideo(v === 'video');
-          }}
-          options={[
-            { value: 'video', label: 'Video e audio' },
-            { value: 'audio', label: 'Solo audio' },
-          ]}
+          label="Registra"
+          hint={RECORD_HINT[view.record]}
+          value={view.record}
+          onChange={(m) => controls.current?.setRecord(m)}
+          options={RECORD_OPTIONS}
         />
       )}
 

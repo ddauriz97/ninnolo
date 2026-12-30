@@ -5,7 +5,9 @@
  * microfono del bimbo vivo. Solo allora l'app "dà il battito" all'allarme nativo, che
  * suona da solo se il battito manca. Qualunque guasto porta quindi all'allarme.
  */
-import { Heartbeat, IceQueue, Rtc, on, parseHeartbeat, readStats } from './rtc';
+import { Command, Heartbeat, IceQueue, Rtc, on, parseHeartbeat, parseJson, readStats } from './rtc';
+import { LogMirror, Segment } from './log';
+import { Downloader } from './transfer';
 import { Message, Pairing, SecureLine, SocketLike, randomId } from './protocol';
 
 const NEGOTIATE_MS = 8000;
@@ -25,6 +27,11 @@ export interface ParentDeps {
   now(): number;
   connect(host: string, port: number): SocketLike;
   onChange(): void;
+  /** Un battito è arrivato: si può disegnare l'onda. */
+  onHeartbeat(h: Heartbeat): void;
+  onLog(): void;
+  write(segment: Segment, offset: number, data: string): void;
+  onProgress(segment: Segment, fraction: number): void;
 }
 
 interface Link {
@@ -39,6 +46,7 @@ interface Link {
   lastPacket: number;
   packets: number;
   dc: any;
+  files: any;
   frames: number;
   lastFrame: number;
   healthyAt: number;
@@ -59,7 +67,23 @@ export class ParentSession {
   private stopped = false;
   private polling = false;
 
-  constructor(private d: ParentDeps) {}
+  readonly log = new LogMirror();
+  readonly downloads: Downloader;
+  private ticks = 0;
+
+  constructor(private d: ParentDeps) {
+    this.downloads = new Downloader({
+      now: () => d.now(),
+      write: (s, offset, data) => d.write(s, offset, data),
+      onProgress: (s, f) => d.onProgress(s, f),
+      send: (text) => {
+        const files = this.link?.files;
+        if (files?.readyState !== 'open') return false;
+        files.send(text);
+        return true;
+      },
+    });
+  }
 
   get state(): ParentState {
     const l = this.link;
@@ -103,11 +127,19 @@ export class ParentSession {
     this.sendWatching();
   }
 
-  private sendWatching() {
+  command(c: Command) {
+    this.send(JSON.stringify(c));
+  }
+
+  private send(text: string) {
     try {
       const dc = this.link?.dc;
-      if (dc?.readyState === 'open') dc.send(`{"t":"watch","on":${this.watching}}`);
+      if (dc?.readyState === 'open') dc.send(text);
     } catch {}
+  }
+
+  private sendWatching() {
+    this.command({ t: 'watch', on: this.watching });
   }
 
   setMuted(muted: boolean) {
@@ -133,11 +165,14 @@ export class ParentSession {
       }
     }
     this.poll();
+    if (this.ticks++ % 2 === 0) this.send(this.log.request());
+    this.downloads.tick();
     this.d.onChange();
   }
 
   stop() {
     this.stopped = true;
+    this.downloads.cancel();
     this.close();
   }
 
@@ -159,6 +194,7 @@ export class ParentSession {
       lastPacket: 0,
       packets: 0,
       dc: null,
+      files: null,
       frames: 0,
       lastFrame: 0,
       healthyAt: 0,
@@ -245,6 +281,11 @@ export class ParentSession {
       e.track.enabled = !this.muted;
     });
     on(pc, 'datachannel', (e) => {
+      if (e.channel.label === 'filmati') {
+        l.files = e.channel;
+        on(e.channel, 'message', (ev) => l === this.link && this.downloads.handle(parseJson(ev.data) ?? {}));
+        return;
+      }
       l.dcOpen = true;
       l.dc = e.channel;
       on(e.channel, 'open', () => this.sendWatching());
@@ -261,11 +302,16 @@ export class ParentSession {
 
   private onData(l: Link, data: unknown) {
     if (l !== this.link) return;
+    if (typeof data === 'string' && data.startsWith('{"t":"log"')) {
+      if (this.log.apply(parseJson(data), this.d.now())) this.d.onLog();
+      return;
+    }
     const hb = parseHeartbeat(data);
     if (hb === 'bye') l.bye = true;
     else if (hb) {
       this.heartbeat = hb;
       l.lastHb = this.d.now();
+      this.d.onHeartbeat(hb);
     }
   }
 
