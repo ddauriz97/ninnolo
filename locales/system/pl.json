@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Aparat służy do pokazywania dziecka rodzicowi i do odczytywania kodu QR.",
+    "NSMicrophoneUsageDescription": "Mikrofon jest potrzebny, aby rodzic słyszał pokój dziecka.",
+    "NSLocalNetworkUsageDescription": "Ninnolo używa sieci lokalnej, aby połączyć telefon dziecka z telefonem rodzica."
+  },
+  "monitor_active": "Nasłuch włączony",
+  "monitor_closed": "Nasłuch przerwany",
+  "monitor_closed_hint": "Aplikacja Ninnolo została zamknięta. Dotknij, aby otworzyć ją ponownie."
+}

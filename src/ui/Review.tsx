@@ -4,9 +4,10 @@ import { useEventListener } from 'expo';
 import * as Sharing from 'expo-sharing';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { LogData, NoiseEvent, Segment, segmentAt } from '../core/log';
+import { clock, day, t } from '../i18n';
 import { isLocal, segmentFile } from '../recordings';
 import { Button, Screen, T } from './kit';
-import { Timeline, TimelineHandle, clock } from './Timeline';
+import { Timeline, TimelineHandle } from './Timeline';
 import { Zoomable } from './Zoomable';
 import { useBack } from './useBack';
 
@@ -42,18 +43,18 @@ export function Review(p: {
   });
 
   const go = useCallback(
-    async (t: number, play: boolean) => {
+    async (to: number, play: boolean) => {
       const mine = ++request.current;
       const now = latest.current;
-      at.current = t;
-      timeline.current?.scrollTo(t, true);
+      at.current = to;
+      timeline.current?.scrollTo(to, true);
       setMessage(null);
       const local = (s: Segment) => isLocal(now.log.id, s);
-      const s = segmentAt(now.log.segments, t, local);
+      const s = segmentAt(now.log.segments, to, local);
       if (!s) {
         player.pause();
         setCurrent(null);
-        setMessage('Qui non c’è un filmato. Scorri dove vedi la linea sotto l’onda.');
+        setMessage(t('noFilmHere'));
         return;
       }
       if (!local(s)) {
@@ -64,7 +65,7 @@ export function Review(p: {
         if (mine !== request.current) return;
         setLoading(false);
         if (!ok) {
-          setMessage('Questo filmato non è più disponibile sul telefono del bimbo.');
+          setMessage(t('filmGone'));
           return;
         }
       }
@@ -72,10 +73,10 @@ export function Review(p: {
         await player.replaceAsync(segmentFile(now.log.id, s.id).uri);
         if (mine !== request.current) return;
         setCurrent(s);
-        player.currentTime = Math.max(0, (t - s.start) / 1000);
+        player.currentTime = Math.max(0, (to - s.start) / 1000);
         if (play) player.play();
       } catch {
-        if (mine === request.current) setMessage('Non riesco ad aprire questo filmato.');
+        if (mine === request.current) setMessage(t('filmError'));
       }
     },
     [player],
@@ -118,38 +119,40 @@ export function Review(p: {
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
               <T style={{ color: '#FFFFFF', textAlign: 'center' }}>
-                {loading
-                  ? `Lo prendo dal telefono del bimbo${p.progress ? `, ${Math.round(p.progress * 100)}%` : ''}`
-                  : (message ?? (current ? 'Solo audio' : ''))}
+                {!loading
+                  ? (message ?? (current ? t('transmitAudio') : ''))
+                  : p.progress
+                    ? t('fetchingAt', { percent: Math.round(p.progress * 100) })
+                    : t('fetching')}
               </T>
             </View>
           )}
         </View>
-        <Timeline ref={timeline} log={log} onPick={(t) => go(t, true)} onEvent={onEvent} />
+        <Timeline ref={timeline} log={log} startAt={p.startAt} onPick={(to) => go(to, true)} onEvent={onEvent} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button
             grow
             plain
-            label="Prima"
+            label={t('previous')}
             disabled={!events.length}
             onPress={() => jump(before.find((e) => e.start - RUN_UP < at.current - 2000))}
           />
           <Button
             grow
-            label={playing ? 'Pausa' : 'Riproduci'}
+            label={playing ? t('pause') : t('play')}
             disabled={!current}
             onPress={() => (playing ? player.pause() : player.play())}
           />
           <Button
             grow
             plain
-            label="Dopo"
+            label={t('next')}
             disabled={!events.length}
             onPress={() => jump(events.find((e) => e.start - RUN_UP > at.current + 500))}
           />
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button grow plain label="Condividi" disabled={!current} onPress={() => share().catch(() => {})} />
+          <Button grow plain label={t('share')} disabled={!current} onPress={() => share().catch(() => {})} />
           <Button grow plain label={p.exitLabel} onPress={p.onExit} />
         </View>
       </View>
@@ -157,5 +160,4 @@ export function Review(p: {
   );
 }
 
-export const sessionTitle = (log: LogData) =>
-  `${new Date(log.startedAt).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(log.startedAt)}`;
+export const sessionTitle = (log: LogData) => `${day(log.startedAt)}, ${clock(log.startedAt)}`;

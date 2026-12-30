@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "تُستخدم الكاميرا لعرض الطفل على الوالدين ولقراءة رمز QR.",
+    "NSMicrophoneUsageDescription": "يُستخدم الميكروفون ليتمكن الوالدان من سماع غرفة الطفل.",
+    "NSLocalNetworkUsageDescription": "يستخدم Ninnolo الشبكة المحلية لتوصيل هاتف الطفل بهاتف الوالدين."
+  },
+  "monitor_active": "المراقبة تعمل",
+  "monitor_closed": "انقطعت المراقبة",
+  "monitor_closed_hint": "أُغلق تطبيق Ninnolo. اضغط لإعادة فتحه."
+}

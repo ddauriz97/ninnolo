@@ -3,14 +3,16 @@ import { mediaDevices } from 'react-native-webrtc';
 import guardia from '../modules/guardia';
 import { Camera, CameraView } from './camera';
 import { BabySession } from './core/baby';
+import { CODE_PORT, CodeHost } from './core/code';
 import { SessionLog } from './core/log';
 import { Sensitivity } from './core/noise';
 import { encodePairing, isPrivateIPv4, newKey, randomId } from './core/protocol';
 import { RecordMode, RecordState } from './core/rtc';
 import { LevelFeed } from './feed';
+import { t } from './i18n';
 import { cleanSessions, nativePath, openSession, saveSession, segmentFile } from './recordings';
 import { getSettings, setSetting, settingsReady } from './settings';
-import { listenTcp, rtc } from './platform';
+import { listenOn, listenTcp, rtc } from './platform';
 
 /** Quanto si registra prima e dopo un rumore. */
 const BEFORE_MS = 10000;
@@ -21,6 +23,8 @@ const MIN_FREE = 500 * 1024 * 1024;
 export interface BabyView {
   /** Null finché il telefono non è su una rete locale. */
   code: string | null;
+  /** Le 8 cifre per chi non può inquadrare il QR; null se non si possono usare. */
+  digits: string | null;
   zoom: number;
   record: RecordState;
   micOk: boolean;
@@ -54,10 +58,10 @@ export async function startBaby(
     } as any,
   });
 
-  const undo: (() => void)[] = [() => stream.getTracks().forEach((t) => t.stop())];
+  const undo: (() => void)[] = [() => stream.getTracks().forEach((track) => track.stop())];
   const stop = () => undo.splice(0).reverse().forEach((f) => f());
   try {
-    guardia.start('baby', 'Ninnolo è in ascolto', 'Questo telefono trasmette la stanza del bimbo.');
+    guardia.start('baby', t('babyActive'), t('babyActiveHint'));
     undo.push(() => guardia.stop());
 
     const key = newKey();
@@ -69,6 +73,8 @@ export async function startBaby(
       code = port && addresses.length ? encodePairing({ key, port, addresses }) : null;
     };
 
+    const codes = new CodeHost({ now: Date.now, pairing: () => code });
+    let codesOpen = false;
     const log = new SessionLog(`s${randomId(9)}`, Date.now(), getSettings().sensitivity);
     const folder = openSession(log.id);
     let zoom = 1;
@@ -146,6 +152,7 @@ export async function startBaby(
       onChange: () =>
         onView({
           code,
+          digits: code && codesOpen ? codes.digits : null,
           zoom,
           record: recordState(),
           camera: camera.view,
@@ -165,10 +172,22 @@ export async function startBaby(
     undo.push(() => server.close());
     port = server.port;
     refreshCode();
+    // Il genitore cerca solo su questa porta: se è occupata resta il QR.
+    await listenOn(CODE_PORT, (s) => codes.accept(s)).then(
+      (s) => {
+        codesOpen = true;
+        undo.push(
+          () => codes.stop(),
+          () => s.close(),
+        );
+      },
+      () => {},
+    );
 
     const sub = guardia.addListener('onTick', () => {
       if (++ticks % 6 === 0) refreshCode();
       session.tick();
+      codes.tick();
       if (ticks % 60 === 0) {
         checkSpace();
         if (ticks - saved >= 60) saveSession('baby', log.toData());

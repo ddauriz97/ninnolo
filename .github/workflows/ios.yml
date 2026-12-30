@@ -43,6 +43,12 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Ninnolo.xcarchive" \
             CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM_ID" | tee "$RUNNER_TEMP/build.log" \
             | grep -E "error:|warning: .*Guardia|ARCHIVE" || { grep -n "error:" "$RUNNER_TEMP/build.log"; exit 1; }
+      # Senza firma l'archivio perde i permessi speciali (notifiche urgenti): una firma locale,
+      # senza certificato, li conserva fino all'invio.
+      - name: Conserva i permessi speciali
+        run: |
+          codesign --force --sign - --entitlements ios/Ninnolo/Ninnolo.entitlements \
+            "$RUNNER_TEMP/Ninnolo.xcarchive/Products/Applications/Ninnolo.app"
       - name: Invia a TestFlight
         if: env.KEY_ID != ''
         env:

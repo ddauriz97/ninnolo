@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "کیمرا والدین کو بچہ دکھانے اور QR کوڈ پڑھنے کے لیے استعمال ہوتا ہے۔",
+    "NSMicrophoneUsageDescription": "مائیکروفون اس لیے استعمال ہوتا ہے کہ والدین بچے کے کمرے کی آواز سن سکیں۔",
+    "NSLocalNetworkUsageDescription": "ایپ Ninnolo بچے کے فون کو والدین کے فون سے کنیکٹ کرنے کے لیے مقامی نیٹ ورک استعمال کرتی ہے۔"
+  },
+  "monitor_active": "نگرانی جاری ہے",
+  "monitor_closed": "نگرانی رک گئی",
+  "monitor_closed_hint": "ایپ Ninnolo بند ہو گئی ہے۔ دوبارہ کھولنے کے لیے ٹیپ کریں۔"
+}

@@ -26,20 +26,22 @@ export const rtc: Rtc = {
 export const connectTcp = (host: string, port: number): SocketLike =>
   TcpSocket.createConnection({ host, port, connectTimeout: 5000 }, () => {}) as unknown as SocketLike;
 
-/** Porta fissa se libera, altrimenti una qualunque: il QR riporta quella vera. */
-export function listenTcp(onSocket: (s: SocketLike) => void): Promise<{ port: number; close(): void }> {
-  const attempt = (port: number) =>
-    new Promise<{ port: number; close(): void }>((resolve, reject) => {
-      const server = TcpSocket.createServer((s) => onSocket(s as unknown as SocketLike));
-      server.on('error', reject);
-      server.listen({ port, host: '0.0.0.0' }, () => {
-        const address = server.address();
-        const actual = address && typeof address === 'object' ? address.port : port;
-        resolve({ port: actual || port, close: () => server.close() });
-      });
+type Listener = { port: number; close(): void };
+
+export const listenOn = (port: number, onSocket: (s: SocketLike) => void) =>
+  new Promise<Listener>((resolve, reject) => {
+    const server = TcpSocket.createServer((s) => onSocket(s as unknown as SocketLike));
+    server.on('error', reject);
+    server.listen({ port, host: '0.0.0.0' }, () => {
+      const address = server.address();
+      const actual = address && typeof address === 'object' ? address.port : port;
+      resolve({ port: actual || port, close: () => server.close() });
     });
-  return attempt(47650).catch(() => attempt(49152 + Math.floor(Math.random() * 16000)));
-}
+  });
+
+/** Porta fissa se libera, altrimenti una qualunque: il QR riporta quella vera. */
+export const listenTcp = (onSocket: (s: SocketLike) => void): Promise<Listener> =>
+  listenOn(47650, onSocket).catch(() => listenOn(49152 + Math.floor(Math.random() * 16000), onSocket));
 
 export async function deviceId(): Promise<string> {
   const saved = await SecureStore.getItemAsync('id').catch(() => null);

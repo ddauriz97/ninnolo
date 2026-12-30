@@ -6,11 +6,12 @@ import { ParentControls, ParentView, startParent } from '../parentMonitor';
 import { NoiseEvent } from '../core/log';
 import { THRESHOLD_DB } from '../core/noise';
 import { LevelFeed } from '../feed';
+import { clock, t } from '../i18n';
 import { setSetting, useSettings } from '../settings';
 import { LiveWave } from './LiveWave';
 import { Review } from './Review';
-import { RECORD_HINT, RECORD_OPTIONS } from './SettingsScreen';
-import { Timeline, clock } from './Timeline';
+import { recordHint, recordOptions } from './SettingsScreen';
+import { Timeline } from './Timeline';
 import { ZoomChoice } from './ZoomChoice';
 import { Zoomable } from './Zoomable';
 import { useBack } from './useBack';
@@ -45,7 +46,7 @@ function Video({ track, state, full }: { track: any; state: ParentView['video'];
           }}
         >
           <T style={{ color: '#FFFFFF', textAlign: 'center' }}>
-            {state === 'frozen' ? 'Video fermo. L’audio continua.' : 'Il video sta arrivando…'}
+            {state === 'frozen' ? t('videoFrozen') : t('videoComing')}
           </T>
         </View>
       )}
@@ -56,32 +57,17 @@ function Video({ track, state, full }: { track: any; state: ParentView['video'];
 function headline(v: ParentView | null): { text: string; detail: string; bad?: boolean } {
   switch (v?.state) {
     case 'live':
-      return { text: 'In ascolto', detail: 'Puoi bloccare lo schermo.' };
+      return { text: t('listening'), detail: t('listeningHint') };
     case 'lost':
-      return {
-        text: 'Collegamento perso',
-        detail: 'Mi sto ricollegando. Intanto vai a controllare il bimbo.',
-        bad: true,
-      };
+      return { text: t('lost'), detail: t('lostHint'), bad: true };
     case 'micDead':
-      return {
-        text: 'Microfono fermo',
-        detail: 'Il telefono del bimbo risponde, ma il suo microfono no. Controlla se c’è una chiamata in corso.',
-        bad: true,
-      };
+      return { text: t('micDead'), detail: t('micDeadHint'), bad: true };
     case 'stopped':
-      return {
-        text: 'Monitor fermato',
-        detail: 'Qualcuno ha fermato l’app sul telefono del bimbo.',
-        bad: true,
-      };
+      return { text: t('stopped'), detail: t('stoppedHint'), bad: true };
     case 'full':
-      return {
-        text: 'Posti esauriti',
-        detail: 'Ci sono già 4 telefoni in ascolto. Fermane uno.'
-      };
+      return { text: t('full'), detail: t('fullHint') };
     default:
-      return { text: 'Mi collego…', detail: 'Non sei ancora in ascolto.' };
+      return { text: t('connecting'), detail: t('connectingHint') };
   }
 }
 
@@ -89,6 +75,7 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
   const [view, setView] = useState<ParentView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [full, setFull] = useState(false);
+  const [silenced, setSilenced] = useState(false);
   const [reviewAt, setReviewAt] = useState<number | null>(null);
   const picked = useRef<number | null>(null);
   const { notify, sensitivity } = useSettings();
@@ -112,17 +99,17 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
   }, [code]);
 
   useEffect(() => {
-    // Mentre si rivede un filmato la diretta tace, ma un rumore fa sempre vibrare.
-    controls.current?.setMuted(reviewing || notify === 'buzz');
-    controls.current?.setVibrate(reviewing || notify !== 'audio');
+    // Senza audio, o mentre si rivede un filmato, un rumore fa sempre vibrare: altrimenti non avviserebbe più nulla.
+    controls.current?.setMuted(silenced || reviewing || notify === 'buzz');
+    controls.current?.setVibrate(silenced || reviewing || notify !== 'audio');
     controls.current?.setSensitivity(sensitivity);
-  }, [notify, sensitivity, reviewing, !!view]);
+  }, [notify, sensitivity, silenced, reviewing, !!view]);
 
   const confirmExit = () => {
     if (!view?.everLive) return onExit();
-    Alert.alert('Smettere di ascoltare?', undefined, [
-      { text: 'Continua', style: 'cancel' },
-      { text: 'Smetti', style: 'destructive', onPress: onExit },
+    Alert.alert(t('askStopListening'), undefined, [
+      { text: t('keepOn'), style: 'cancel' },
+      { text: t('quit'), style: 'destructive', onPress: onExit },
     ]);
   };
   useBack(() => (reviewing ? setReviewAt(null) : full ? setFull(false) : confirmExit()));
@@ -132,12 +119,16 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
   // Il rosso solo se prima si sentiva: durante il primo collegamento non c'è allarme.
   const bad = !!h.bad && !!view?.everLive;
   const battery = view && view.battery >= 0 ? Math.round(view.battery * 100) : null;
-  const threshold = notify === 'audio' ? undefined : THRESHOLD_DB[sensitivity];
+  const vibrates = notify !== 'audio' || silenced;
+  const threshold = vibrates ? THRESHOLD_DB[sensitivity] : undefined;
+  const mute = notify !== 'buzz' && (
+    <Button label={silenced ? t('unmute') : t('mute')} plain={!silenced} onPress={() => setSilenced(!silenced)} />
+  );
   const showVideo = live && !!view.videoTrack && view.video !== 'off' && view.video !== 'paused';
   const log = view?.log;
   const onEvent = useCallback((e: NoiseEvent) => setReviewAt(Math.max(0, e.start - 5000)), []);
-  const onPick = useCallback((t: number) => {
-    picked.current = t;
+  const onPick = useCallback((at: number) => {
+    picked.current = at;
   }, []);
 
   useEffect(() => {
@@ -151,12 +142,12 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
   if (reviewing && log && !bad) {
     return (
       <Review
-        title="Cronologia"
+        title={t('timeline')}
         log={log}
         startAt={reviewAt}
         fetch={(x) => controls.current?.fetch(x) ?? Promise.resolve(false)}
         progress={view.download?.fraction}
-        exitLabel="Torna alla diretta"
+        exitLabel={t('backToLive')}
         onExit={() => setReviewAt(null)}
       />
     );
@@ -172,7 +163,8 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
         <View style={{ backgroundColor: '#000', padding: 24, gap: 20 }}>
           <LiveWave feed={feed} threshold={threshold} />
           <ZoomChoice value={view.zoom} onChange={(z) => controls.current?.setZoom(z)} />
-          <Button label="Riduci" plain onPress={() => setFull(false)} />
+          {mute}
+          <Button label={t('shrink')} plain onPress={() => setFull(false)} />
         </View>
       </Screen>
     );
@@ -187,20 +179,16 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
       </View>
       {error && <Notice>{error}</Notice>}
 
-      {view?.alarm && <Button label="Zittisci per 1 minuto" onPress={() => controls.current?.snooze()} />}
+      {view?.alarm && <Button label={t('snooze')} onPress={() => controls.current?.snooze()} />}
 
       {view && !view.everLive && view.waitingMs > 12000 && (
-        <Notice>
-          I telefoni non si trovano. Controlla che siano sulla stessa Wi-Fi. Se è una rete per ospiti può bloccarli:
-          attiva l’hotspot su uno, collega l’altro e inquadra di nuovo il codice. Su iPhone, Ninnolo deve avere il
-          permesso Rete locale.
-        </Notice>
+        <Notice>{t('notFound')}</Notice>
       )}
 
       {showVideo && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Ingrandisci il video"
+          accessibilityLabel={t('enlarge')}
           onPress={() => setFull(true)}
           style={{ aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden' }}
         >
@@ -208,21 +196,27 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
         </Pressable>
       )}
       {live && view.video === 'paused' && (
-        <Notice>Video in pausa: il telefono del bimbo ha lo schermo bloccato. L’audio continua.</Notice>
+        <Notice>{t('videoPaused')}</Notice>
       )}
 
       {view?.everLive && !bad && <LiveWave feed={feed} threshold={threshold} />}
+      {live && mute && (
+        <View style={{ gap: 12 }}>
+          {mute}
+          {silenced && <Notice>{t('mutedHint')}</Notice>}
+        </View>
+      )}
       {live && view.micSilent && (
-        <Notice>Il microfono del bimbo non capta nulla da un po’. Controlla che non sia coperto.</Notice>
+        <Notice>{t('micSilent')}</Notice>
       )}
       {live && view.lowVolume && (
-        <Notice>Il volume di questo telefono è basso. Alzalo per sentire.</Notice>
+        <Notice>{t('lowVolume')}</Notice>
       )}
       {live && battery !== null && battery <= 15 && !view.charging && (
-        <Notice>{`Il telefono del bimbo è al ${battery}%. Mettilo in carica.`}</Notice>
+        <Notice>{t('lowBattery', { battery })}</Notice>
       )}
       {live && view.record === 'space' && (
-        <Notice>Memoria quasi piena sul telefono del bimbo: non registra più. L’ascolto continua.</Notice>
+        <Notice>{t('storageFullBaby')}</Notice>
       )}
 
       {log && log.levels.length > 2 && !bad && (
@@ -231,7 +225,7 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
           {log.segments.length > 0 && (
             <Button
               plain
-              label="Rivedi da qui"
+              label={t('reviewFromHere')}
               onPress={() => {
                 const last = log.segments[log.segments.length - 1]!;
                 setReviewAt(picked.current ?? last.start);
@@ -244,35 +238,38 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
       {!bad && (
         <>
           <Choice
-            label="Avvisami con"
+            label={t('alertWith')}
             value={notify}
-            onChange={(m) => setSetting('notify', m)}
+            onChange={(m) => {
+              if (m === 'buzz') setSilenced(false);
+              setSetting('notify', m);
+            }}
             options={[
-              { value: 'both', label: 'Entrambi' },
-              { value: 'audio', label: 'Audio' },
-              { value: 'buzz', label: 'Vibrazione' },
+              { value: 'both', label: t('alertBoth') },
+              { value: 'audio', label: t('alertAudio') },
+              { value: 'buzz', label: t('alertBuzz') },
             ]}
           />
           <Choice
-            label={notify === 'audio' ? 'Segna i rumori' : 'Vibra e segna i rumori'}
+            label={vibrates ? t('buzzAndMark') : t('markNoises')}
             value={sensitivity}
             onChange={(v) => setSetting('sensitivity', v)}
             options={[
-              { value: 'alta', label: 'Lievi' },
-              { value: 'media', label: 'Medi' },
-              { value: 'bassa', label: 'Forti' },
+              { value: 'alta', label: t('noiseSoft') },
+              { value: 'media', label: t('noiseMedium') },
+              { value: 'bassa', label: t('noiseLoud') },
             ]}
           />
           {live && view.record === 'unable' && (
-            <T v="soft">Il telefono del bimbo è un iPhone: per ora non può registrare.</T>
+            <T v="soft">{t('cannotRecordBaby')}</T>
           )}
           {live && view.record !== 'space' && view.record !== 'unable' && (
             <Choice
-              label="Registra"
-              hint={RECORD_HINT[view.record]}
+              label={t('record')}
+              hint={recordHint(view.record)}
               value={view.record}
               onChange={(m) => controls.current?.setRecord(m)}
-              options={RECORD_OPTIONS}
+              options={recordOptions()}
             />
           )}
         </>
@@ -282,16 +279,16 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
         {(battery !== null || view?.lastLoss) && (
           <View>
             {battery !== null && (
-              <T v="soft">{`Telefono del bimbo: batteria ${battery}%${view?.charging ? ', in carica' : ''}`}</T>
+              <T v="soft">{t(view?.charging ? 'batteryCharging' : 'battery', { battery })}</T>
             )}
             {view?.lastLoss && (
               <T v="soft">
-                {`Ultima interruzione alle ${clock(view.lastLoss.at)}, per ${view.lastLoss.seconds} secondi`}
+                {t('lastLoss', { time: clock(view.lastLoss.at), seconds: view.lastLoss.seconds })}
               </T>
             )}
           </View>
         )}
-        <Button label="Smetti di ascoltare" plain onPress={confirmExit} />
+        <Button label={t('stopListening')} plain onPress={confirmExit} />
       </View>
     </Screen>
   );

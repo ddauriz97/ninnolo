@@ -46,6 +46,13 @@ public class GuardiaModule: Module {
       return Double(values?.volumeAvailableCapacityForImportantUsage ?? 0)
     }
 
+    Function("keepOutOfBackup") { (path: String) in
+      var folder = URL(fileURLWithPath: path, isDirectory: true)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try? folder.setResourceValues(values)
+    }
+
     Function("readChunk") { (path: String, offset: Double, length: Int) -> String? in
       guard let file = FileHandle(forReadingAtPath: path) else { return nil }
       defer { try? file.close() }
@@ -70,6 +77,12 @@ public class GuardiaModule: Module {
     }
     Function("buzz") { Watchdog.shared.buzz() }
     Function("getAddresses") { () -> [String] in localAddresses() }
+
+    AsyncFunction("findOpen") { (hosts: [String], port: Int, timeoutMs: Int, promise: Promise) in
+      Finder(hosts: hosts, port: UInt16(clamping: port), timeout: Double(timeoutMs) / 1000) {
+        promise.resolve($0)
+      }.start()
+    }
 
     Function("getBattery") { () -> [String: Any] in
       let device = UIDevice.current

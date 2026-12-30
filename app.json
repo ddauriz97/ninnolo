@@ -2,18 +2,22 @@
   "expo": {
     "name": "Ninnolo",
     "slug": "ninnolo",
-    "version": "0.3.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "it.ninnolo.app",
       "supportsTablet": true,
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "en",
         "UIBackgroundModes": [
           "audio"
         ],
-        "NSMicrophoneUsageDescription": "Il microfono serve per far sentire al genitore la stanza del bimbo.",
-        "NSLocalNetworkUsageDescription": "Ninnolo usa la rete locale per collegare il telefono del bimbo a quello del genitore."
+        "NSMicrophoneUsageDescription": "The microphone is used so the parent can hear the baby’s room.",
+        "NSLocalNetworkUsageDescription": "Ninnolo uses the local network to connect the baby’s phone to the parent’s phone."
       }
     },
     "android": {
@@ -33,11 +37,12 @@
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
+      "./plugins/englishByDefault",
       [
         "expo-camera",
         {
-          "cameraPermission": "La fotocamera serve per mostrare al genitore il bimbo e per leggere il codice QR.",
-          "microphonePermission": "Il microfono serve per far sentire al genitore la stanza del bimbo.",
+          "cameraPermission": "The camera is used to show the baby to the parent and to read the QR code.",
+          "microphonePermission": "The microphone is used so the parent can hear the baby’s room.",
           "recordAudioAndroid": true
         }
       ],
@@ -94,9 +99,92 @@
         }
       ],
       "expo-system-ui",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "ar",
+            "bn",
+            "ca",
+            "cs",
+            "da",
+            "de",
+            "el",
+            "en",
+            "es",
+            "fa",
+            "fi",
+            "fr",
+            "he",
+            "hi",
+            "hr",
+            "hu",
+            "id",
+            "it",
+            "ja",
+            "ko",
+            "ms",
+            "nb",
+            "nl",
+            "pl",
+            "pt-BR",
+            "pt-PT",
+            "ro",
+            "ru",
+            "sk",
+            "sv",
+            "th",
+            "tr",
+            "uk",
+            "ur",
+            "vi",
+            "zh-Hans",
+            "zh-Hant"
+          ]
+        }
+      ],
       "expo-video",
       "expo-sharing"
     ],
-    "userInterfaceStyle": "automatic"
+    "userInterfaceStyle": "automatic",
+    "locales": {
+      "ar": "./locales/system/ar.json",
+      "bn": "./locales/system/bn.json",
+      "ca": "./locales/system/ca.json",
+      "cs": "./locales/system/cs.json",
+      "da": "./locales/system/da.json",
+      "de": "./locales/system/de.json",
+      "el": "./locales/system/el.json",
+      "en": "./locales/system/en.json",
+      "es": "./locales/system/es.json",
+      "fa": "./locales/system/fa.json",
+      "fi": "./locales/system/fi.json",
+      "fr": "./locales/system/fr.json",
+      "he": "./locales/system/he.json",
+      "hi": "./locales/system/hi.json",
+      "hr": "./locales/system/hr.json",
+      "hu": "./locales/system/hu.json",
+      "id": "./locales/system/id.json",
+      "it": "./locales/system/it.json",
+      "ja": "./locales/system/ja.json",
+      "ko": "./locales/system/ko.json",
+      "ms": "./locales/system/ms.json",
+      "nb": "./locales/system/nb.json",
+      "nl": "./locales/system/nl.json",
+      "pl": "./locales/system/pl.json",
+      "pt-BR": "./locales/system/pt-BR.json",
+      "pt-PT": "./locales/system/pt-PT.json",
+      "ro": "./locales/system/ro.json",
+      "ru": "./locales/system/ru.json",
+      "sk": "./locales/system/sk.json",
+      "sv": "./locales/system/sv.json",
+      "th": "./locales/system/th.json",
+      "tr": "./locales/system/tr.json",
+      "uk": "./locales/system/uk.json",
+      "ur": "./locales/system/ur.json",
+      "vi": "./locales/system/vi.json",
+      "zh-Hans": "./locales/system/zh-Hans.json",
+      "zh-Hant": "./locales/system/zh-Hant.json"
+    }
   }
 }

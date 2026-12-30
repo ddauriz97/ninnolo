@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Камера нужна, чтобы показывать малыша родителю и считывать QR-код.",
+    "NSMicrophoneUsageDescription": "Микрофон нужен, чтобы родитель слышал комнату малыша.",
+    "NSLocalNetworkUsageDescription": "Ninnolo использует локальную сеть, чтобы соединить телефон малыша с телефоном родителя."
+  },
+  "monitor_active": "Радионяня включена",
+  "monitor_closed": "Радионяня прервана",
+  "monitor_closed_hint": "Приложение Ninnolo закрылось. Коснитесь, чтобы открыть его снова."
+}

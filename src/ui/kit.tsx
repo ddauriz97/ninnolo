@@ -1,8 +1,10 @@
 import { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextProps, View, useColorScheme } from 'react-native';
+import { I18nManager, Pressable, ScrollView, StyleSheet, Text, TextProps, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { lettering } from '../core/language';
+import { language } from '../i18n';
 
 /** Solo bianco e nero. Il rosso esiste per un unico motivo: il bimbo non si sente. */
 const light = { bg: '#FFFFFF', text: '#000000', soft: '#5E5E5E', fill: '#F1F1F1', line: '#D6D6D6' };
@@ -13,28 +15,46 @@ type Theme = typeof light;
 const ThemeContext = createContext<Theme>(light);
 export const useTheme = () => useContext(ThemeContext);
 
-export function Screen(p: { children: ReactNode; alarm?: boolean; fixed?: boolean; black?: boolean }) {
+/** Verso di lettura: in arabo o ebraico ciò che si muove va al contrario. */
+export const forward = () => (I18nManager.isRTL ? -1 : 1);
+
+export function Screen(p: {
+  children: ReactNode;
+  alarm?: boolean;
+  fixed?: boolean;
+  black?: boolean;
+  onTouch?: () => void;
+}) {
   const scheme = useColorScheme();
   const t = p.black ? dark : p.alarm ? alert : scheme === 'dark' ? dark : light;
   return (
     <ThemeContext.Provider value={t}>
       <StatusBar style={t === light ? 'dark' : 'light'} hidden={!!p.black} />
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} onTouchStart={p.onTouch}>
         {p.fixed ? (
           p.children
         ) : (
-          <ScrollView contentContainerStyle={s.page}>{p.children}</ScrollView>
+          <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+            {p.children}
+          </ScrollView>
         )}
       </SafeAreaView>
     </ThemeContext.Provider>
   );
 }
 
-type Variant = 'title' | 'heading' | 'body' | 'soft';
+type Variant = 'title' | 'place' | 'heading' | 'body' | 'soft';
+
+/** Il carattere dell'app ha solo le lettere latine: per le altre si usa quello del telefono. */
+function script(v?: Variant) {
+  const l = lettering(language());
+  if (l.latin) return null;
+  return { fontFamily: undefined, letterSpacing: 0, ...(v && { lineHeight: Math.round(s[v].lineHeight * l.tall) }) };
+}
 
 export function T({ v = 'body', style, ...rest }: TextProps & { v?: Variant }) {
   const t = useTheme();
-  return <Text {...rest} style={[s[v], { color: v === 'soft' ? t.soft : t.text }, style]} />;
+  return <Text {...rest} style={[s[v], script(v), { color: v === 'soft' ? t.soft : t.text }, style]} />;
 }
 
 export function Button(p: { label: string; onPress: () => void; plain?: boolean; disabled?: boolean; grow?: boolean }) {
@@ -53,7 +73,7 @@ export function Button(p: { label: string; onPress: () => void; plain?: boolean;
         pressed && { opacity: 0.7 },
       ]}
     >
-      <Text style={[s.buttonText, { color: p.plain ? t.text : t.bg }]}>{p.label}</Text>
+      <Text style={[s.buttonText, script(), { color: p.plain ? t.text : t.bg }]}>{p.label}</Text>
     </Pressable>
   );
 }
@@ -82,13 +102,14 @@ export function Choice<V extends string>(p: {
   const cell = width / p.options.length;
   const x = useSharedValue(0);
   const placed = useRef(false);
+  const way = forward();
   useEffect(() => {
     if (!cell) return;
     // La prima volta è già al suo posto; poi si muove.
     x.value = placed.current ? withTiming(index * cell, { duration: 180 }) : index * cell;
     placed.current = true;
   }, [index, cell]);
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * way }] }));
   return (
     <View style={{ gap: 10 }}>
       {p.label && <T v="heading">{p.label}</T>}
@@ -107,7 +128,7 @@ export function Choice<V extends string>(p: {
                 onPress={() => p.onChange(o.value)}
                 style={s.choice}
               >
-                <Text style={[s.choiceText, { color: on && cell > 0 ? t.bg : t.text }]}>{o.label}</Text>
+                <Text style={[s.choiceText, script(), { color: on && cell > 0 ? t.bg : t.text }]}>{o.label}</Text>
               </Pressable>
             );
           })}
@@ -123,6 +144,7 @@ const fontFamily = 'Plus Jakarta Sans';
 export const s = StyleSheet.create({
   page: { flexGrow: 1, padding: 24, gap: 28 },
   title: { fontFamily, fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: -0.7 },
+  place: { fontFamily, fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.7 },
   heading: { fontFamily, fontSize: 17, lineHeight: 24, fontWeight: '600' },
   body: { fontFamily, fontSize: 17, lineHeight: 26, fontWeight: '400' },
   soft: { fontFamily, fontSize: 15, lineHeight: 23, fontWeight: '400' },

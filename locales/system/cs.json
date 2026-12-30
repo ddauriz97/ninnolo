@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Fotoaparát slouží k tomu, aby rodič viděl miminko, a k načtení QR kódu.",
+    "NSMicrophoneUsageDescription": "Mikrofon slouží k tomu, aby rodič slyšel pokoj miminka.",
+    "NSLocalNetworkUsageDescription": "Ninnolo používá místní síť k propojení telefonu u miminka s telefonem rodiče."
+  },
+  "monitor_active": "Chůvička je zapnutá",
+  "monitor_closed": "Chůvička přerušena",
+  "monitor_closed_hint": "Aplikace Ninnolo se zavřela. Klepnutím ji znovu otevřete."
+}

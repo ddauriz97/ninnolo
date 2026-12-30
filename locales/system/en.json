@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "The camera is used to show the baby to the parent and to read the QR code.",
+    "NSMicrophoneUsageDescription": "The microphone is used so the parent can hear the baby’s room.",
+    "NSLocalNetworkUsageDescription": "Ninnolo uses the local network to connect the baby’s phone to the parent’s phone."
+  },
+  "monitor_active": "Monitor on",
+  "monitor_closed": "Monitor interrupted",
+  "monitor_closed_hint": "Ninnolo has closed. Tap to reopen it."
+}

@@ -8,24 +8,27 @@
 Baby monitor audio e video per Android e iPhone. Gratis, senza account, pubblicità o server: audio e video
 passano solo sulla rete locale, cifrati, da un telefono all'altro.
 
-**Stato: in prova.** Su Android gira anche a schermo spento; su iPhone compila ma non è ancora stata
-provata su un telefono vero. Non usarla da sola finché non hai completato le
-prove in fondo a questa pagina.
+**Stato: in prova.** Su Android gira anche a schermo spento. Su iPhone l'audio continua a telefono
+bloccato (provato per 50 secondi); video e nottate intere non sono ancora provati. Non usarla da sola
+finché non hai completato le prove in fondo a questa pagina.
 
 ## Come si usa
 
 1. Metti i due telefoni sulla stessa Wi-Fi. Se non c'è, o se non si trovano, attiva l'hotspot su uno
    e collega l'altro.
-2. Nella stanza: **Con il bimbo**. Compare un codice QR.
-3. Sull'altro telefono: **Con me**, poi inquadra il codice.
+2. Nella stanza: **Con il bimbo**. Compare un codice QR, con sotto un codice di 8 cifre.
+3. Sull'altro telefono: **Con me**, poi inquadra il QR. Se non ha la fotocamera, **Scrivi il codice**.
 4. Quando leggi **In ascolto** puoi bloccare il telefono del genitore. Quello del bimbo si può bloccare
-   solo con **Solo audio**; con il video usa **Oscura lo schermo**, perché Android e iOS spengono la
-   fotocamera a schermo bloccato.
+   solo con **Solo audio**; con il video va lasciato sbloccato, perché Android e iOS spengono la
+   fotocamera a schermo bloccato. Dopo 30 secondi senza tocchi lo schermo diventa nero da solo.
+
+**Togli l'audio** silenzia la stanza sul telefono del genitore: con il rumore vibra, e l'allarme suona
+comunque.
 
 Al buio completo il video non mostra nulla: i telefoni non hanno la visione notturna. Serve una lucina.
 
-Se l'audio manca per 10 secondi (si cambia nelle Impostazioni), il telefono del genitore suona e vibra, e intanto prova a
-ricollegarsi. Succede anche se si ferma il microfono, se si scarica il telefono del bimbo o se
+Se l'audio manca per 10 secondi (si cambia nelle Impostazioni), il telefono del genitore suona e vibra,
+e intanto prova a ricollegarsi. Succede anche se si ferma il microfono, se si scarica il telefono del bimbo o se
 qualcuno chiude l'app in camera.
 
 ## Cronologia, registrazioni e zoom
@@ -34,7 +37,7 @@ qualcuno chiude l'app in camera.
   rumori; toccane uno per rivederlo. La riga sotto l'onda indica dove c'è un filmato.
 - **Registra** offre tre scelte: niente, solo i rumori (da 10 secondi prima a 15 dopo) oppure tutto.
   I filmati nascono sul telefono del bimbo; quelli dei rumori si copiano da soli su quello del
-  genitore. Non vanno mai su internet.
+  genitore. Non vanno mai su internet, nemmeno con il backup del telefono.
 - La registrazione completa resta sul telefono del bimbo, in file da 5 minuti che il genitore scarica
   quando li apre. Occupa circa 500 MB l'ora; sotto i 500 MB liberi si ferma.
 - Un iPhone può ascoltare e rivedere tutto, ma **per ora non registra** se è lui nella stanza.
@@ -58,8 +61,8 @@ di darlo ad altri serve una chiave tua.
 
 Il titolare dell'account Apple Developer deve, una volta sola:
 
-1. Registrare un Bundle ID su developer.apple.com (Certificates, Identifiers & Profiles). Se non è
-   `it.ninnolo.app`, cambia `bundleIdentifier` in `app.json`.
+1. Registrare un Bundle ID su developer.apple.com (Certificates, Identifiers & Profiles) e attivare
+   **Time Sensitive Notifications**. Se non è `it.ninnolo.app`, cambia `bundleIdentifier` in `app.json`.
 2. Creare l'app in App Store Connect con quel Bundle ID.
 3. In App Store Connect, **Utenti e accessi > Integrazioni**, creare una chiave API con ruolo Admin.
    La chiave dà pieno accesso all'account: va inserita da lui su GitHub, mai mandata in chat.
@@ -73,6 +76,9 @@ Poi avvia **Actions > iPhone (TestFlight)**. Senza i segreti il flusso compila s
 inviare: è utile per trovare errori. App Store Connect chiederà informazioni sulla crittografia:
 l'app usa algoritmi standard (DTLS-SRTP e NaCl) in aggiunta a quelli di iOS. Risponde il titolare.
 
+I testi per l'App Store, le note per la revisione e l'elenco di cosa resta da fare sono in
+[store/app-store.md](store/app-store.md). L'informativa sulla privacy è in [PRIVACY.md](PRIVACY.md).
+
 ## Prove da fare prima di fidarsi
 
 Per ogni coppia: Android/Android, iPhone/iPhone, iPhone in camera con Android al genitore e viceversa.
@@ -85,6 +91,7 @@ Per ogni coppia: Android/Android, iPhone/iPhone, iPhone in camera con Android al
 - [ ] Telefonata in arrivo sul telefono del bimbo: allarme, poi ripresa
 - [ ] Video: diretta, cambio fotocamera, schermo oscurato per 2 ore, temperatura del telefono in carica
 - [ ] Blocco e sblocco del telefono del bimbo: il video va in pausa e poi riparte, l'audio non si ferma
+- [ ] Codice di 8 cifre al posto del QR, su Wi-Fi e su hotspot
 - [ ] Registrazione di un pianto vero: ci sono i 10 secondi prima, audio e video vanno insieme
 - [ ] Registrazione completa per 2 ore con il telefono in carica: temperatura e spazio occupato
 - [ ] Un respiro o un lamento leggero si sente dall'altra stanza
@@ -100,8 +107,13 @@ modelli chiudono le app in background.
     npm run typecheck
 
 - `src/core`: protocollo, collegamento e controlli. Non dipende da React Native.
-- `modules/guardia`: servizio in background e allarme, in Kotlin e Swift. L'allarme è nativo e suona
+- `src/core/code.ts`: abbinamento con 8 cifre. Usa CPace, così chi ascolta la Wi-Fi non può provare tutti i
+  codici; dopo 5 errori il codice cambia. La ricerca copre la rete /24 del telefono.
+- `modules/guardia`: servizio in background, allarme e ricerca sulla rete, in Kotlin e Swift. L'allarme è nativo e suona
   se JavaScript smette di dare il battito: su Android i timer JS si fermano a schermo spento.
+- `locales`: le traduzioni. L'app usa la prima lingua del telefono che conosce, altrimenti l'inglese. I testi delle
+  schermate sono in `locales/app`, i permessi e le notifiche in `locales/system`. Per aggiungere una lingua servono i
+  due file, `src/core/language.ts`, `src/i18n.ts` e `app.json`: `npm test` controlla che combacino.
 - `test/e2e`: l'app vera su un emulatore Android, con il secondo telefono simulato
   (**Actions > Prova Android**).
 - `patches`: disattiva il monitor di rete di WebRTC, che su Android scarta l'interfaccia hotspot.

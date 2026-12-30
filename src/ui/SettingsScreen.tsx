@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import guardia from '../../modules/guardia';
+import { TextKey, t } from '../i18n';
 import { Settings, setSetting, useSettings } from '../settings';
 import { Button, Choice, Screen, T } from './kit';
 import { useBack } from './useBack';
@@ -9,11 +10,11 @@ export function SettingsScreen({ onExit }: { onExit: () => void }) {
   useBack(onExit);
   return (
     <Screen>
-      <T v="title">Impostazioni</T>
+      <T v="title">{t('settings')}</T>
 
       <Choice
-        label="Suono dell’allarme"
-        hint="Comincia piano e cresce in 20 secondi."
+        label={t('alarmSound')}
+        hint={t('alarmSoundHint')}
         value={v.sound}
         onChange={(x: Settings['sound']) => {
           setSetting('sound', x);
@@ -21,62 +22,66 @@ export function SettingsScreen({ onExit }: { onExit: () => void }) {
           guardia.testAlarm();
         }}
         options={[
-          { value: 'carillon', label: 'Carillon' },
-          { value: 'dindon', label: 'Din don' },
-          { value: 'gocce', label: 'Gocce' },
+          { value: 'carillon', label: t('soundMusicBox') },
+          { value: 'dindon', label: t('soundDingDong') },
+          { value: 'gocce', label: t('soundDrops') },
         ]}
       />
       <Choice
-        label="Suona se l’audio manca per"
+        label={t('alarmAfter')}
         value={v.alarmAfter}
         onChange={(x: Settings['alarmAfter']) => setSetting('alarmAfter', x)}
         options={[
-          { value: '10', label: '10 secondi' },
-          { value: '20', label: '20 secondi' },
-          { value: '30', label: '30 secondi' },
+          { value: '10', label: t('seconds', { count: 10 }) },
+          { value: '20', label: t('seconds', { count: 20 }) },
+          { value: '30', label: t('seconds', { count: 30 }) },
         ]}
       />
+      {/* Un iPhone nella stanza per ora non registra: la scelta non avrebbe effetto. */}
+      {guardia.canRecord() && (
+        <Choice
+          label={t('record')}
+          hint={recordHint(v.record)}
+          value={v.record}
+          onChange={(x: Settings['record']) => setSetting('record', x)}
+          options={recordOptions()}
+        />
+      )}
       <Choice
-        label="Registra"
-        hint={RECORD_HINT[v.record]}
-        value={v.record}
-        onChange={(x: Settings['record']) => setSetting('record', x)}
-        options={RECORD_OPTIONS}
-      />
-      <Choice
-        label="Copia i rumori sul telefono del genitore"
+        label={t('copyNoises')}
         value={v.copyClips ? 'si' : 'no'}
         onChange={(x) => setSetting('copyClips', x === 'si')}
         options={[
-          { value: 'si', label: 'Da soli' },
-          { value: 'no', label: 'Solo se li apro' },
+          { value: 'si', label: t('copyAlways') },
+          { value: 'no', label: t('copyOnOpen') },
         ]}
       />
       <Choice
-        label="Elimina le registrazioni dopo"
+        label={t('deleteAfter')}
         value={v.keepDays}
         onChange={(x: Settings['keepDays']) => setSetting('keepDays', x)}
         options={[
-          { value: '1', label: '1 giorno' },
-          { value: '7', label: '7 giorni' },
-          { value: '30', label: '30 giorni' },
+          { value: '1', label: t('oneDay') },
+          { value: '7', label: t('sevenDays') },
+          { value: '30', label: t('thirtyDays') },
         ]}
       />
       <View style={{ marginTop: 'auto' }}>
-        <Button label="Fatto" onPress={onExit} />
+        <Button label={t('done')} onPress={onExit} />
       </View>
     </Screen>
   );
 }
 
-export const RECORD_OPTIONS: { value: Settings['record']; label: string }[] = [
-  { value: 'no', label: 'No' },
-  { value: 'clip', label: 'Solo i rumori' },
-  { value: 'full', label: 'Tutto' },
+export const recordOptions = (): { value: Settings['record']; label: string }[] => [
+  { value: 'no', label: t('recordNo') },
+  { value: 'clip', label: t('recordNoises') },
+  { value: 'full', label: t('recordAll') },
 ];
 
-export const RECORD_HINT: Record<Settings['record'], string> = {
-  no: 'Non salva nulla.',
-  clip: 'Salva da 10 secondi prima di ogni rumore a 15 secondi dopo.',
-  full: 'Salva tutta la sessione sul telefono del bimbo: circa 500 MB l’ora con il video.',
+const HINTS: Record<Settings['record'], TextKey> = {
+  no: 'recordNoHint',
+  clip: 'recordNoisesHint',
+  full: 'recordAllHint',
 };
+export const recordHint = (mode: Settings['record']) => t(HINTS[mode]);

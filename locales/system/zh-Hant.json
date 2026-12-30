@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "相機用於讓家長看到寶寶，以及讀取 QR Code。",
+    "NSMicrophoneUsageDescription": "麥克風用於讓家長聽到寶寶房間的聲音。",
+    "NSLocalNetworkUsageDescription": "Ninnolo 使用區域網路連接寶寶端手機和家長端手機。"
+  },
+  "monitor_active": "監護進行中",
+  "monitor_closed": "監護已中斷",
+  "monitor_closed_hint": "Ninnolo 已關閉。點一下即可重新開啟。"
+}

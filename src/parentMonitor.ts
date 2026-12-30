@@ -6,6 +6,7 @@ import { ParentSession, ParentState, VideoState } from './core/parent';
 import { decodePairing } from './core/protocol';
 import { RecordMode, RecordState } from './core/rtc';
 import { LevelFeed } from './feed';
+import { t } from './i18n';
 import { cleanSessions, isLocal, saveSession, writeChunk } from './recordings';
 import { getSettings, settingsReady } from './settings';
 import { connectTcp, deviceId, rtc, savePairing } from './platform';
@@ -51,7 +52,7 @@ export async function startParent(
   onView: (v: ParentView) => void,
 ): Promise<ParentControls> {
   const pairing = decodePairing(code);
-  if (!pairing) throw new Error('QR non valido');
+  if (!pairing) throw new Error(t('notNinnolo'));
   if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
     await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => {});
   }
@@ -156,7 +157,7 @@ export async function startParent(
     batteryWarned = low;
   };
 
-  guardia.start('parent', 'Ninnolo è attiva', 'Stai ascoltando la stanza del bimbo.');
+  guardia.start('parent', t('parentActive'), t('parentActiveHint'));
   session.setMuted(muted);
   // A schermo spento il video si ferma da solo: risparmia batteria su entrambi.
   session.setWatching(AppState.currentState === 'active');

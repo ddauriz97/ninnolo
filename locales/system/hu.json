@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "A kamera azért szükséges, hogy a szülő lássa a babát, és hogy be lehessen olvasni a QR-kódot.",
+    "NSMicrophoneUsageDescription": "A mikrofon azért szükséges, hogy a szülő hallja a babaszobát.",
+    "NSLocalNetworkUsageDescription": "A Ninnolo a helyi hálózaton keresztül kapcsolja össze a baba telefonját a szülő telefonjával."
+  },
+  "monitor_active": "A bébiőr be van kapcsolva",
+  "monitor_closed": "A figyelés megszakadt",
+  "monitor_closed_hint": "A Ninnolo bezárult. Koppints az újbóli megnyitásához."
+}

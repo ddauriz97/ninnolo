@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Kamera slúži na to, aby rodič videl bábätko, a na načítanie QR kódu.",
+    "NSMicrophoneUsageDescription": "Mikrofón slúži na to, aby rodič počul izbu bábätka.",
+    "NSLocalNetworkUsageDescription": "Ninnolo používa lokálnu sieť na prepojenie telefónu pri bábätku s telefónom rodiča."
+  },
+  "monitor_active": "Pestúnka je zapnutá",
+  "monitor_closed": "Pestúnka prerušená",
+  "monitor_closed_hint": "Aplikácia Ninnolo sa zatvorila. Klepnutím ju znova otvoríte."
+}
