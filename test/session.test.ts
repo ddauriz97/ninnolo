@@ -1,0 +1,170 @@
+/** Prova completa: vero TCP, vero WebRTC, microfono finto. */
+import net from 'node:net';
+import wrtc from '@roamhq/wrtc';
+import { afterEach, expect, it } from 'vitest';
+import { BabySession } from '../src/core/baby';
+import { ParentSession } from '../src/core/parent';
+import { Rtc } from '../src/core/rtc';
+import { Pairing, newKey } from '../src/core/protocol';
+
+const W = wrtc as any;
+const rtc: Rtc = {
+  createPeer: () => new W.RTCPeerConnection({ iceServers: [] }),
+  description: (type, sdp) => ({ type, sdp }),
+  candidate: (c) => c,
+};
+const cleanup: (() => void)[] = [];
+afterEach(() => cleanup.splice(0).reverse().forEach((f) => f()));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(f: () => boolean, ms: number, what: string) {
+  const end = Date.now() + ms;
+  while (!f()) {
+    if (Date.now() > end) throw new Error('scaduto: ' + what);
+    await sleep(50);
+  }
+}
+
+function fakeMic() {
+  const src = new W.nonstandard.RTCAudioSource();
+  const track = src.createTrack();
+  const mic = { amp: 0.4, on: true, stream: new W.MediaStream([track]) };
+  let n = 0;
+  const h = setInterval(() => {
+    if (!mic.on) return;
+    const samples = new Int16Array(480);
+    for (let i = 0; i < 480; i++) samples[i] = Math.sin((n++ * 2 * Math.PI * 440) / 48000) * mic.amp * 32767;
+    src.onData({ samples, sampleRate: 48000, bitsPerSample: 16, channelCount: 1, numberOfFrames: 480 });
+  }, 10);
+  cleanup.push(() => clearInterval(h), () => track.stop());
+  return mic;
+}
+
+async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
+  const mic = fakeMic();
+  const s = new BabySession({
+    rtc, key, stream: mic.stream, now: Date.now, zeroMeansDead,
+    battery: () => ({ level: 0.8, charging: true }), onChange: () => {},
+  });
+  await s.start();
+  const socks = new Set<net.Socket>();
+  const server = net.createServer((x) => { socks.add(x); s.accept(x as any); });
+  await new Promise<void>((r) => server.listen(port, '127.0.0.1', () => r()));
+  const h = setInterval(() => s.tick(), 500);
+  let dead = false;
+  /** Come se il telefono si spegnesse: nessun saluto. */
+  const kill = () => {
+    if (dead) return;
+    dead = true;
+    clearInterval(h);
+    server.close();
+    socks.forEach((x) => x.destroy());
+    (s as any).conns.forEach((c: any) => c.pc?.close());
+    (s as any).anchor.forEach((p: any) => p.close());
+  };
+  cleanup.push(kill);
+  return { s, mic, kill, port: (server.address() as net.AddressInfo).port, stopTicks: () => clearInterval(h) };
+}
+
+function parent(pairing: Pairing, id = 'g1') {
+  const s = new ParentSession({
+    rtc, pairing, id, name: 'Papà ❤', now: Date.now,
+    connect: (host, port) => net.connect({ host, port }) as any, onChange: () => {},
+  });
+  // Stessa regola dell'allarme nativo: 10 secondi senza battito.
+  const p = { s, lastBeat: Date.now(), beats: 0 };
+  const h = setInterval(() => {
+    s.tick();
+    if (s.healthy()) { p.lastBeat = Date.now(); p.beats++; }
+  }, 500);
+  cleanup.push(() => { clearInterval(h); s.stop(); });
+  return p;
+}
+
+it('si collega, riceve audio e battito, segue il livello', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.s.state === 'live', 8000, 'live');
+  await until(() => (p.s.heartbeat?.level ?? 0) > 0.2, 4000, 'livello');
+  expect(p.s.heartbeat).toMatchObject({ mic: 'ok', battery: 0.8, charging: true });
+  expect(b.s.listeners).toEqual([{ id: 'g1', name: 'Papà ❤', connected: true }]);
+  b.mic.amp = 0.001;
+  await until(() => (p.s.heartbeat?.level ?? 1) < 0.05, 5000, 'silenzio');
+  expect(p.s.state).toBe('live');
+});
+
+it('chi non ha il QR non si collega', async () => {
+  const b = await baby(newKey());
+  const p = parent({ key: newKey(), port: b.port, addresses: ['127.0.0.1'] });
+  await sleep(4000);
+  expect(p.s.state).toBe('connecting');
+  expect(p.beats).toBe(0);
+  expect(b.s.listeners).toEqual([]);
+});
+
+it('un indirizzo irraggiungibile nel QR non blocca quello giusto', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['10.255.255.1', '127.0.0.1'] });
+  await until(() => p.s.state === 'live', 8000, 'live');
+});
+
+it('due genitori insieme', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const pair = { key, port: b.port, addresses: ['127.0.0.1'] };
+  const p1 = parent(pair, 'g1');
+  const p2 = parent(pair, 'g2');
+  await until(() => p1.s.state === 'live' && p2.s.state === 'live', 10000, 'due live');
+  expect(b.s.listeners.length).toBe(2);
+});
+
+it('telefono del bimbo spento: il battito si ferma, poi si ricollega da solo', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.s.state === 'live', 8000, 'live');
+  await until(() => p.beats >= 2, 5000, 'primi battiti');
+  b.kill();
+  await until(() => p.s.state === 'lost', 5000, 'lost');
+  const beats = p.beats;
+  await sleep(11000);
+  expect(p.beats).toBe(beats);
+  expect(Date.now() - p.lastBeat).toBeGreaterThan(10000);
+  await baby(key, b.port);
+  await until(() => p.s.state === 'live', 20000, 'ricollegato');
+}, 60000);
+
+it('microfono fermo o rubato da un’altra app: niente battito', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.s.state === 'live', 8000, 'live');
+  b.mic.on = false;
+  await until(() => !p.s.healthy(), 8000, 'non sano');
+  await sleep(1500);
+  const beats = p.beats;
+  await sleep(6000);
+  expect(p.beats).toBe(beats);
+  b.mic.on = true;
+  await until(() => p.s.state === 'live', 20000, 'torna live');
+}, 60000);
+
+it('app del bimbo bloccata ma audio ancora attivo: niente battito', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.s.state === 'live', 8000, 'live');
+  b.stopTicks();
+  await until(() => !p.s.healthy(), 5000, 'non sano');
+}, 30000);
+
+it('fermato sul telefono del bimbo: stato chiaro e niente battito', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.s.state === 'live', 8000, 'live');
+  b.stopTicks();
+  b.s.stop();
+  await until(() => !p.s.healthy(), 5000, 'fermato');
+}, 30000);

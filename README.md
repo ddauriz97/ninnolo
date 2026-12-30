@@ -1,0 +1,77 @@
+# Ninnolo
+
+Baby monitor audio per Android e iPhone. Gratis, senza account, pubblicità o server: l'audio passa
+solo sulla rete locale, cifrato, da un telefono all'altro.
+
+**Stato: fase 1, mai provata su telefoni veri.** Non usarla da sola finché non hai completato le
+prove in fondo a questa pagina.
+
+## Come si usa
+
+1. Metti i due telefoni sulla stessa Wi-Fi. Se non c'è, o se non si trovano, attiva l'hotspot su uno
+   e collega l'altro.
+2. Nella stanza: **Con il bimbo**. Compare un codice QR.
+3. Sull'altro telefono: **Con me**, poi inquadra il codice.
+4. Quando leggi **In ascolto** puoi bloccare lo schermo di entrambi.
+
+Se l'audio manca per 10 secondi, il telefono del genitore suona e vibra, e intanto prova a
+ricollegarsi. Succede anche se si ferma il microfono, se si scarica il telefono del bimbo o se
+qualcuno chiude l'app in camera.
+
+Su Android l'allarme usa il volume della sveglia. Su iPhone usa il volume normale: tienilo alto.
+
+## Creare l'APK Android
+
+1. Carica questi file in un repository GitHub, ramo `main`.
+2. Apri **Actions > APK Android**. Parte da solo a ogni modifica.
+3. A fine build scarica `ninnolo-apk` da **Artifacts**.
+
+L'APK è firmato con la chiave di prova pubblica di React Native. Va bene per i tuoi telefoni; prima
+di darlo ad altri serve una chiave tua.
+
+## Creare la versione iPhone
+
+Il titolare dell'account Apple Developer deve, una volta sola:
+
+1. Registrare un Bundle ID su developer.apple.com (Certificates, Identifiers & Profiles). Se non è
+   `it.ninnolo.app`, cambia `bundleIdentifier` in `app.json`.
+2. Creare l'app in App Store Connect con quel Bundle ID.
+3. In App Store Connect, **Utenti e accessi > Integrazioni**, creare una chiave API con ruolo Admin.
+   La chiave dà pieno accesso all'account: va inserita da lui su GitHub, mai mandata in chat.
+4. Su GitHub, **Settings > Secrets and variables > Actions**, aggiungere:
+   - `APPLE_TEAM_ID`: codice del team
+   - `ASC_KEY_ID`: ID della chiave
+   - `ASC_ISSUER_ID`: ID emittente
+   - `ASC_KEY_P8`: contenuto completo del file `.p8`
+
+Poi avvia **Actions > iPhone (TestFlight)**. Senza i segreti il flusso compila soltanto, senza
+inviare: è utile per trovare errori. App Store Connect chiederà informazioni sulla crittografia:
+l'app usa algoritmi standard (DTLS-SRTP e NaCl) in aggiunta a quelli di iOS. Risponde il titolare.
+
+## Prove da fare prima di fidarsi
+
+Per ogni coppia: Android/Android, iPhone/iPhone, iPhone in camera con Android al genitore e viceversa.
+
+- [ ] Collegamento su Wi-Fi e su hotspot, con l'hotspot acceso prima su un telefono e poi sull'altro
+- [ ] 3 ore a schermi bloccati, con audio sempre presente
+- [ ] Wi-Fi spenta sul telefono del bimbo: allarme entro circa 15 secondi, poi ritorno da solo
+- [ ] Modalità aereo sul telefono del genitore: allarme
+- [ ] App chiusa dalle recenti, su ciascun telefono: avviso al genitore
+- [ ] Telefonata in arrivo sul telefono del bimbo: allarme, poi ripresa
+- [ ] Un respiro o un lamento leggero si sente dall'altra stanza
+- [ ] Allarme udibile con suoneria silenziosa e Non disturbare
+
+Su Xiaomi, Huawei, Oppo e Samsung imposta la batteria di Ninnolo su **Nessuna restrizione**: alcuni
+modelli chiudono le app in background.
+
+## Per chi sviluppa
+
+    npm ci
+    npm test            # vero TCP e vero WebRTC, microfono finto
+    npm run typecheck
+
+- `src/core`: protocollo, collegamento e controlli. Non dipende da React Native.
+- `modules/guardia`: servizio in background e allarme, in Kotlin e Swift. L'allarme è nativo e suona
+  se JavaScript smette di dare il battito: su Android i timer JS si fermano a schermo spento.
+- `patches`: disattiva il monitor di rete di WebRTC, che su Android scarta l'interfaccia hotspot.
+- `android` e `ios` si generano con `npx expo prebuild`: non vanno modificate a mano.

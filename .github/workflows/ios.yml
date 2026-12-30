@@ -1,0 +1,66 @@
+name: iPhone (TestFlight)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Usa l'Xcode stabile più recente
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - run: npm ci
+      - name: Numero di build
+        run: |
+          jq --arg n "$GITHUB_RUN_NUMBER" '.expo.ios.buildNumber = $n' app.json > a.tmp
+          mv a.tmp app.json
+      - name: Genera il progetto iOS
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+      # L'archivio non è firmato: così non si crea un certificato nuovo a ogni build.
+      # La firma avviene all'invio, con il certificato gestito da Apple.
+      - name: Compila
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace ios/Ninnolo.xcworkspace -scheme Ninnolo -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Ninnolo.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM_ID" | tee "$RUNNER_TEMP/build.log" \
+            | grep -E "error:|warning: .*Guardia|ARCHIVE" || { grep -n "error:" "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Invia a TestFlight
+        if: env.KEY_ID != ''
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$KEY_P8" > "$key"
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Ninnolo.xcarchive" -exportPath "$RUNNER_TEMP/out" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+          rm -f "$key"

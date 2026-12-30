@@ -1,0 +1,18 @@
+diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
+index d3bfe07..b19f446 100644
+--- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
++++ b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
+@@ -104,7 +104,13 @@ public class WebRTCModule extends ReactContextBaseJavaModule {
+         Log.d(TAG, "Using video encoder factory: " + encoderFactory.getClass().getCanonicalName());
+         Log.d(TAG, "Using video decoder factory: " + decoderFactory.getClass().getCanonicalName());
+ 
++        // Ninnolo: con il monitor di rete attivo WebRTC scarta l'interfaccia dell'hotspot,
++        // che Android non elenca tra le reti, e i due telefoni non si collegano.
++        PeerConnectionFactory.Options factoryOptions = new PeerConnectionFactory.Options();
++        factoryOptions.disableNetworkMonitor = true;
++
+         mFactory = PeerConnectionFactory.builder()
++                           .setOptions(factoryOptions)
+                            .setAudioDeviceModule(adm)
+                            .setVideoEncoderFactory(encoderFactory)
+                            .setVideoDecoderFactory(decoderFactory)
