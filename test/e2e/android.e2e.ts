@@ -144,10 +144,16 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   // Un rumore vero nel microfono virtuale non si può fare: si riapre e si guarda l'elenco.
   sh(`am force-stop ${APP}`);
   sh(`monkey -p ${APP} 1`);
-  await tap('Impostazioni');
-  await sleep(1000);
-  shot('impostazioni');
-  await tap('Fatto', true);
+  for (let i = 0; i < 3; i++) {
+    await tap('Impostazioni');
+    await sleep(600);
+    if (!i) shot('impostazioni');
+    await tap(['Din don', 'Gocce', 'Carillon'][i]!);
+    await tap('Fatto', true);
+    await tap('Registrazioni');
+    await tap('Indietro');
+  }
+  shot('di-nuovo-home');
   await tap('Registrazioni');
   await sleep(1500);
   shot('registrazioni');

@@ -2,7 +2,7 @@ import { ReactNode, createContext, useContext, useEffect, useRef, useState } fro
 import { Pressable, ScrollView, StyleSheet, Text, TextProps, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 /** Solo bianco e nero. Il rosso esiste per un unico motivo: il bimbo non si sente. */
 const light = { bg: '#FFFFFF', text: '#000000', soft: '#5E5E5E', fill: '#F1F1F1', line: '#D6D6D6' };
@@ -20,13 +20,11 @@ export function Screen(p: { children: ReactNode; alarm?: boolean; fixed?: boolea
     <ThemeContext.Provider value={t}>
       <StatusBar style={t === light ? 'dark' : 'light'} hidden={!!p.black} />
       <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-        <Animated.View entering={FadeIn.duration(160)} style={{ flex: 1 }}>
-          {p.fixed ? (
-            p.children
-          ) : (
-            <ScrollView contentContainerStyle={s.page}>{p.children}</ScrollView>
-          )}
-        </Animated.View>
+        {p.fixed ? (
+          p.children
+        ) : (
+          <ScrollView contentContainerStyle={s.page}>{p.children}</ScrollView>
+        )}
       </SafeAreaView>
     </ThemeContext.Provider>
   );
