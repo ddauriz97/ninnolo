@@ -53,7 +53,8 @@ export interface Heartbeat {
 }
 
 export type RecordMode = 'no' | 'clip' | 'full';
-export type RecordState = RecordMode | 'space';
+/** 'space': memoria piena. 'unable': questo telefono non sa registrare. */
+export type RecordState = RecordMode | 'space' | 'unable';
 
 /** Comandi che il genitore può dare al telefono del bimbo. */
 export type Command =
@@ -96,7 +97,7 @@ export function parseHeartbeat(data: unknown): Heartbeat | 'bye' | null {
       video: m.video === 'on' || m.video === 'paused' ? m.video : 'off',
       fine: Array.isArray(m.fine) ? m.fine.slice(0, 4).map((v: any) => Math.min(1, Math.max(0, Number(v) || 0))) : [],
       zoom: m.zoom >= 1 && m.zoom <= MAX_ZOOM ? m.zoom : 1,
-      record: ['clip', 'full', 'space'].includes(m.record) ? m.record : 'no',
+      record: ['clip', 'full', 'space', 'unable'].includes(m.record) ? m.record : 'no',
     };
   } catch {
     return null;

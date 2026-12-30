@@ -32,6 +32,8 @@ declare class Guardia extends NativeModule<Events> {
   getBattery(): { level: number; charging: boolean };
   getVolume(): number;
 
+  /** Falso dove il telefono non può registrare (per ora iPhone). */
+  canRecord(): boolean;
   /** Registra in `folder`: niente, solo i rumori, oppure tutto più i rumori a parte. */
   record(folder: string, mode: 'no' | 'clip' | 'full', beforeMs: number, afterMs: number): void;
   /** Chiude i file; al termine sono già arrivati tutti gli onSegment. */

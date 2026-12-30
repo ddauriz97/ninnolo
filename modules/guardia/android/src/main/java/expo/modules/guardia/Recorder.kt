@@ -250,6 +250,17 @@ class Recorder(private val onSegment: (Segment) -> Unit) {
   private fun update() {
     val now = nowUs()
     val ready = audioFormat != null && (video == null || videoFormat != null)
+    // La fotocamera si è accesa: il file con solo audio si chiude e ne comincia uno col video.
+    if (ready && video != null) {
+      fullWriter?.takeIf { !it.hasVideo }?.let {
+        finish(it)
+        fullWriter = open("full", it.endUs)
+      }
+      clipWriter?.takeIf { !it.hasVideo }?.let {
+        finish(it)
+        clipWriter = open("clip", it.endUs)
+      }
+    }
     if (full && fullWriter == null && ready) fullWriter = open("full", now - 1_500_000)
 
     val clip = clipWriter

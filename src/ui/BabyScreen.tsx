@@ -194,7 +194,10 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
           { value: 'audio', label: 'Solo audio' },
         ]}
       />
-      {view && view.record !== 'space' && (
+      {view?.record === 'unable' && (
+        <T v="soft">Per ora la registrazione funziona solo se questo telefono è Android.</T>
+      )}
+      {view && view.record !== 'space' && view.record !== 'unable' && (
         <Choice
           label="Registra"
           hint={RECORD_HINT[view.record]}

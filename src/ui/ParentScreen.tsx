@@ -263,7 +263,10 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
               { value: 'bassa', label: 'Forti' },
             ]}
           />
-          {live && view.record !== 'space' && (
+          {live && view.record === 'unable' && (
+            <T v="soft">Il telefono del bimbo è un iPhone: per ora non può registrare.</T>
+          )}
+          {live && view.record !== 'space' && view.record !== 'unable' && (
             <Choice
               label="Registra"
               hint={RECORD_HINT[view.record]}

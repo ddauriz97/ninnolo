@@ -41,7 +41,7 @@ function shot(name: string) {
 }
 function find(text: string): [number, number] | null {
   try {
-    sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1');
+    sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null 2>&1');
     const xml = sh('cat /sdcard/u.xml');
     for (const m of xml.matchAll(/<node [^>]*>/g)) {
       const n = m[0];
@@ -72,6 +72,8 @@ beforeAll(() => {
   adb('root');
   execSync('sleep 3; adb wait-for-device');
   for (const p of ['CAMERA', 'RECORD_AUDIO', 'POST_NOTIFICATIONS']) sh(`pm grant ${APP} android.permission.${p}`);
+  // Le macchine di prova sono lente: niente finestre "non risponde" di altre app.
+  sh('settings put global hide_error_dialogs 1; am force-stop com.google.android.apps.nexuslauncher');
   adb('forward', 'tcp:47650', 'tcp:47650');
 });
 afterAll(() => {
@@ -163,6 +165,9 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     k++;
     cam.onFrame({ width: 960, height: 540, data: frame });
   }, 100);
+  if (!fs.existsSync('/tmp/scaricato.mp4')) {
+    execSync('ffmpeg -v error -f lavfi -i testsrc=s=960x540:r=15 -f lavfi -i sine=440 -t 12 -pix_fmt yuv420p /tmp/scaricato.mp4');
+  }
   const clip = fs.readFileSync('/tmp/scaricato.mp4');
   const log = new SessionLog('sprova1', Date.now() - 150000);
   for (let t = log.startedAt; t < Date.now(); t += 500) {

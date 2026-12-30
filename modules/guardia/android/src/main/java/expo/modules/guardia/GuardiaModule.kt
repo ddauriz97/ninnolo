@@ -63,6 +63,7 @@ class GuardiaModule : Module() {
     Function("setSound") { name: String -> Watchdog.sound = name }
     Function("testAlarm") { Watchdog.test(context) }
 
+    Function("canRecord") { true }
     Function("record") { folder: String, mode: String, preMs: Int, postMs: Int ->
       Studio.configure(folder, mode, preMs, postMs)
     }

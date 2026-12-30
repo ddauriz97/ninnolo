@@ -74,7 +74,11 @@ export async function startBaby(
     let zoom = 1;
     let full = false;
     let saved = 0;
-    const recordState = (): RecordState => (full && getSettings().record !== 'no' ? 'space' : getSettings().record);
+    const canRecord = guardia.canRecord();
+    const recordState = (): RecordState => {
+      if (!canRecord) return 'unable';
+      return full && getSettings().record !== 'no' ? 'space' : getSettings().record;
+    };
     const applyRecord = () =>
       guardia.record(folder, full ? 'no' : getSettings().record, BEFORE_MS, AFTER_MS);
     const setRecord = (mode: RecordMode) => {
