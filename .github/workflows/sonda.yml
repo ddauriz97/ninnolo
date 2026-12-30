@@ -12,6 +12,6 @@ jobs:
       - run: |
           V=$(curl -s https://repo1.maven.org/maven2/org/jitsi/webrtc/maven-metadata.xml | grep -o '<version>155[^<]*' | tail -1 | cut -d'>' -f2)
           echo "versione $V"
-          curl -sO https://repo1.maven.org/maven2/org/jitsi/webrtc/$V/webrtc-$V.aar && unzip -qo webrtc-$V.aar classes.jar
-          unzip -l classes.jar | grep -iE 'audio/|EglRend|FrameDrawer|TextureBuffer|GlRect|VideoFrame' | awk '{print $4}'
-          for c in 'org.webrtc.audio.JavaAudioDeviceModule$Builder' 'org.webrtc.audio.JavaAudioDeviceModule$AudioSamples' 'org.webrtc.audio.JavaAudioDeviceModule$SamplesReadyCallback' org.webrtc.EglRenderer org.webrtc.VideoFrameDrawer org.webrtc.TextureBufferImpl org.webrtc.EglBase 'org.webrtc.VideoFrame$Buffer' org.webrtc.AudioTrack org.webrtc.GlRectDrawer; do echo "== $c"; javap -cp classes.jar "$c" || true; done
+          curl -sO https://repo1.maven.org/maven2/org/jitsi/webrtc/$V/webrtc-$V.aar && unzip -qo webrtc-$V.aar; find . -name "*.jar" | xargs ls -l; CP=$(find . -name "*.jar" | tr "\n" ":")
+          for j in $(find . -name "*.jar"); do unzip -l $j; done | grep -iE 'audio/|EglRend|FrameDrawer|TextureBuffer|GlRect|VideoFrame' | awk '{print $4}'
+          for c in 'org.webrtc.audio.JavaAudioDeviceModule$Builder' 'org.webrtc.audio.JavaAudioDeviceModule$AudioSamples' 'org.webrtc.audio.JavaAudioDeviceModule$SamplesReadyCallback' org.webrtc.EglRenderer org.webrtc.VideoFrameDrawer org.webrtc.TextureBufferImpl org.webrtc.EglBase 'org.webrtc.VideoFrame$Buffer' org.webrtc.AudioTrack org.webrtc.GlRectDrawer; do echo "== $c"; javap -cp "$CP" "$c" || true; done
