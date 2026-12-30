@@ -5,13 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 20
     steps:
       - run: |
-          V=$(curl -s https://repo1.maven.org/maven2/org/jitsi/webrtc/maven-metadata.xml | grep -o '<version>155[^<]*' | tail -1 | cut -d'>' -f2)
-          echo "versione $V"
-          curl -sO https://repo1.maven.org/maven2/org/jitsi/webrtc/$V/webrtc-$V.aar && unzip -qo webrtc-$V.aar; find . -name "*.jar" | xargs ls -l; CP=$(find . -name "*.jar" | tr "\n" ":")
-          for j in $(find . -name "*.jar"); do unzip -l $j; done | grep -iE 'audio/|EglRend|FrameDrawer|TextureBuffer|GlRect|VideoFrame' | awk '{print $4}'
-          for c in 'org.webrtc.audio.JavaAudioDeviceModule$Builder' 'org.webrtc.audio.JavaAudioDeviceModule$AudioSamples' 'org.webrtc.audio.JavaAudioDeviceModule$SamplesReadyCallback' org.webrtc.EglRenderer org.webrtc.VideoFrameDrawer org.webrtc.TextureBufferImpl org.webrtc.EglBase 'org.webrtc.VideoFrame$Buffer' org.webrtc.AudioTrack org.webrtc.GlRectDrawer; do echo "== $c"; javap -cp "$CP" "$c" || true; done
+          mkdir p && cd p
+          cat > Podfile <<'P'
+          platform :ios, '15.1'
+          install! 'cocoapods', :integrate_targets => false
+          target 'x' do
+            pod 'JitsiWebRTC', '~> 155.0'
+          end
+          P
+          pod install | tail -5
+          H=$(find Pods/JitsiWebRTC -path '*ios-arm64/*' -name Headers | head -1)
+          ls "$H"
+          for f in RTCAudioTrack RTCAudioSource RTCAudioRenderer RTCAudioDevice RTCDefaultAudioProcessingModule RTCAudioCustomProcessingDelegate RTCAudioBuffer RTCAudioDeviceModule RTCCVPixelBuffer RTCAudioProcessingModule; do
+            [ -f "$H/$f.h" ] && echo "=== $f" && grep -v '^ \*\|^/\*' "$H/$f.h"
+          done
+          grep -n "initWith" "$H/RTCPeerConnectionFactory.h"
