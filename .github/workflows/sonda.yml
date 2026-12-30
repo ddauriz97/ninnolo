@@ -26,7 +26,14 @@ jobs:
           java-version: 17
           cache: gradle
       - run: npm ci
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick >/dev/null
+      - name: Strumenti video
+        timeout-minutes: 10
+        run: |
+          for i in 1 2 3; do
+            sudo timeout 150 apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=3 update -qq || true
+            sudo timeout 200 apt-get install -y -qq --no-install-recommends ffmpeg imagemagick >/dev/null && exit 0
+          done
+          exit 1
       - run: npx expo prebuild --platform android --no-install
       - name: Compila
         working-directory: android
