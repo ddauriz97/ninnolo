@@ -9,27 +9,21 @@ export class NoiseDetector {
   private recent: boolean[] = [];
   private quietUntil = 0;
 
-  constructor(public sensitivity: Sensitivity = 'media') {}
+  constructor(
+    public sensitivity: Sensitivity = 'media',
+    private pauseMs = 15000,
+  ) {}
+
+  isLoud(level: number): boolean {
+    return toDb(level) >= THRESHOLD_DB[this.sensitivity];
+  }
 
   push(level: number, now: number): boolean {
-    this.recent.push(toDb(level) >= THRESHOLD_DB[this.sensitivity]);
+    this.recent.push(this.isLoud(level));
     if (this.recent.length > 6) this.recent.shift();
     if (now < this.quietUntil || this.recent.filter(Boolean).length < 3) return false;
-    this.quietUntil = now + 15000;
+    this.quietUntil = now + this.pauseMs;
     this.recent = [];
     return true;
-  }
-}
-
-/** Ultimi livelli, per disegnare l'onda. */
-export class History {
-  private items: number[] = [];
-  constructor(private size: number) {}
-  push(level: number) {
-    this.items.push(level);
-    if (this.items.length > this.size) this.items.shift();
-  }
-  get levels(): number[] {
-    return [...this.items];
   }
 }

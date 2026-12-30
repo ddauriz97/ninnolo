@@ -1,8 +1,8 @@
-import { ReactNode, createContext, useContext } from 'react';
+import { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextProps, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { toDb } from '../core/noise';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 /** Solo bianco e nero. Il rosso esiste per un unico motivo: il bimbo non si sente. */
 const light = { bg: '#FFFFFF', text: '#000000', soft: '#5E5E5E', fill: '#F1F1F1', line: '#D6D6D6' };
@@ -37,14 +37,18 @@ export function T({ v = 'body', style, ...rest }: TextProps & { v?: Variant }) {
   return <Text {...rest} style={[s[v], { color: v === 'soft' ? t.soft : t.text }, style]} />;
 }
 
-export function Button(p: { label: string; onPress: () => void; plain?: boolean }) {
+export function Button(p: { label: string; onPress: () => void; plain?: boolean; disabled?: boolean; grow?: boolean }) {
   const t = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={p.disabled}
+      accessibilityState={{ disabled: !!p.disabled }}
       onPress={p.onPress}
       style={({ pressed }) => [
         s.button,
+        p.grow && { flex: 1, paddingHorizontal: 8 },
+        p.disabled && { opacity: 0.4 },
         { backgroundColor: p.plain ? t.fill : t.text },
         pressed && { opacity: 0.7 },
       ]}
@@ -64,62 +68,52 @@ export function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-export const WAVE_BARS = 48;
-
-/**
- * I suoni degli ultimi 24 secondi, dal più vecchio al più recente. Le barre piene sono
- * quelle abbastanza forti da far vibrare il telefono, se `threshold` è indicata.
- */
-export function Wave({ levels, threshold }: { levels: number[]; threshold?: number }) {
-  const t = useTheme();
-  const bars = [...Array(Math.max(0, WAVE_BARS - levels.length)).fill(0), ...levels.slice(-WAVE_BARS)];
-  return (
-    <View style={s.wave} accessible accessibilityLabel="Suoni degli ultimi 24 secondi">
-      {bars.map((level, i) => {
-        const db = toDb(level);
-        const loud = threshold === undefined ? level > 0 : db >= threshold;
-        return (
-          <View
-            key={i}
-            style={{
-              flex: 1,
-              borderRadius: 2,
-              height: 4 + ((Math.max(-60, db) + 60) / 60) * 116,
-              backgroundColor: loud ? t.text : t.line,
-            }}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
+/** Interruttore a più voci: la parte piena scivola sulla scelta. */
 export function Choice<V extends string>(p: {
-  label: string;
+  label?: string;
+  hint?: string;
   value: V;
   options: { value: V; label: string }[];
   onChange: (v: V) => void;
 }) {
   const t = useTheme();
+  const index = Math.max(0, p.options.findIndex((o) => o.value === p.value));
+  const [width, setWidth] = useState(0);
+  const cell = width / p.options.length;
+  const x = useSharedValue(0);
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!cell) return;
+    // La prima volta è già al suo posto; poi si muove.
+    x.value = placed.current ? withTiming(index * cell, { duration: 180 }) : index * cell;
+    placed.current = true;
+  }, [index, cell]);
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View style={{ gap: 10 }}>
-      <T v="heading">{p.label}</T>
+      {p.label && <T v="heading">{p.label}</T>}
       <View style={[s.choices, { backgroundColor: t.fill }]} accessibilityRole="radiogroup">
-        {p.options.map((o) => {
-          const on = o.value === p.value;
-          return (
-            <Pressable
-              key={o.value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              onPress={() => p.onChange(o.value)}
-              style={[s.choice, on && { backgroundColor: t.text }]}
-            >
-              <Text style={[s.choiceText, { color: on ? t.bg : t.text }]}>{o.label}</Text>
-            </Pressable>
-          );
-        })}
+        <View style={{ flex: 1, flexDirection: 'row' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {cell > 0 && (
+            <Animated.View style={[s.thumb, { width: cell, backgroundColor: t.text }, thumb]} />
+          )}
+          {p.options.map((o) => {
+            const on = o.value === p.value;
+            return (
+              <Pressable
+                key={o.value}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                onPress={() => p.onChange(o.value)}
+                style={s.choice}
+              >
+                <Text style={[s.choiceText, { color: on && cell > 0 ? t.bg : t.text }]}>{o.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
+      {p.hint && <T v="soft">{p.hint}</T>}
     </View>
   );
 }
@@ -135,8 +129,8 @@ export const s = StyleSheet.create({
   button: { minHeight: 56, borderRadius: 12, padding: 16, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily, fontSize: 17, fontWeight: '600', textAlign: 'center' },
   notice: { borderLeftWidth: 3, paddingLeft: 14 },
-  wave: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 120 },
   choices: { flexDirection: 'row', borderRadius: 12, padding: 4 },
-  choice: { flex: 1, minHeight: 48, borderRadius: 8, padding: 6, alignItems: 'center', justifyContent: 'center' },
+  thumb: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 8 },
+  choice: { flex: 1, minHeight: 48, padding: 6, alignItems: 'center', justifyContent: 'center' },
   choiceText: { fontFamily, fontSize: 15, fontWeight: '600', textAlign: 'center' },
 });

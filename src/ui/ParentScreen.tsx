@@ -1,10 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Pressable, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, Pressable, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { MediaStream, RTCView } from 'react-native-webrtc';
 import { ParentControls, ParentView, startParent } from '../parentMonitor';
-import { Sensitivity, THRESHOLD_DB } from '../core/noise';
-import { Button, Choice, Notice, Screen, T, Wave } from './kit';
+import { NoiseEvent } from '../core/log';
+import { THRESHOLD_DB } from '../core/noise';
+import { LevelFeed } from '../feed';
+import { setSetting, useSettings } from '../settings';
+import { LiveWave } from './LiveWave';
+import { Review } from './Review';
+import { RECORD_HINT, RECORD_OPTIONS } from './SettingsScreen';
+import { Timeline, clock } from './Timeline';
+import { ZoomChoice } from './ZoomChoice';
+import { Zoomable } from './Zoomable';
+import { useBack } from './useBack';
+import { Button, Choice, Notice, Screen, T } from './kit';
 
 function Awake() {
   useKeepAwake();
@@ -43,9 +53,6 @@ function Video({ track, state, full }: { track: any; state: ParentView['video'];
   );
 }
 
-const clock = (t: number) =>
-  new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-
 function headline(v: ParentView | null): { text: string; detail: string; bad?: boolean } {
   switch (v?.state) {
     case 'live':
@@ -81,14 +88,17 @@ function headline(v: ParentView | null): { text: string; detail: string; bad?: b
 export function ParentScreen({ code, onExit }: { code: string; onExit: () => void }) {
   const [view, setView] = useState<ParentView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'audio' | 'both' | 'buzz'>('both');
-  const [sensitivity, setSensitivity] = useState<Sensitivity>('media');
   const [full, setFull] = useState(false);
+  const [reviewAt, setReviewAt] = useState<number | null>(null);
+  const picked = useRef<number | null>(null);
+  const { notify, sensitivity } = useSettings();
+  const feed = useMemo(() => new LevelFeed(), []);
   const controls = useRef<ParentControls | null>(null);
+  const reviewing = reviewAt !== null;
 
   useEffect(() => {
     let gone = false;
-    startParent(code, (v) => AppState.currentState === 'active' && !gone && setView(v))
+    startParent(code, feed, (v) => AppState.currentState === 'active' && !gone && setView(v))
       .then((c) => {
         if (gone) c.stop();
         else controls.current = c;
@@ -101,6 +111,13 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
     };
   }, [code]);
 
+  useEffect(() => {
+    // Mentre si rivede un filmato la diretta tace, ma un rumore fa sempre vibrare.
+    controls.current?.setMuted(reviewing || notify === 'buzz');
+    controls.current?.setVibrate(reviewing || notify !== 'audio');
+    controls.current?.setSensitivity(sensitivity);
+  }, [notify, sensitivity, reviewing, !!view]);
+
   const confirmExit = () => {
     if (!view?.everLive) return onExit();
     Alert.alert('Smettere di ascoltare?', undefined, [
@@ -108,32 +125,53 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
       { text: 'Smetti', style: 'destructive', onPress: onExit },
     ]);
   };
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (full) setFull(false);
-      else confirmExit();
-      return true;
-    });
-    return () => sub.remove();
-  });
+  useBack(() => (reviewing ? setReviewAt(null) : full ? setFull(false) : confirmExit()));
 
   const h = headline(view);
   const live = view?.state === 'live';
   // Il rosso solo se prima si sentiva: durante il primo collegamento non c'è allarme.
   const bad = !!h.bad && !!view?.everLive;
   const battery = view && view.battery >= 0 ? Math.round(view.battery * 100) : null;
+  const threshold = notify === 'audio' ? undefined : THRESHOLD_DB[sensitivity];
+  const showVideo = live && !!view.videoTrack && view.video !== 'off' && view.video !== 'paused';
+  const log = view?.log;
+  const onEvent = useCallback((e: NoiseEvent) => setReviewAt(Math.max(0, e.start - 5000)), []);
+  const onPick = useCallback((t: number) => {
+    picked.current = t;
+  }, []);
 
-  const showVideo =
-    live && !!view.videoTrack && view.video !== 'off' && view.video !== 'paused';
+  useEffect(() => {
+    // Se il collegamento cade si torna da soli alla schermata rossa.
+    if (bad) {
+      setFull(false);
+      setReviewAt(null);
+    }
+  }, [bad]);
 
-  // Se il collegamento cade si torna da soli alla schermata rossa.
+  if (reviewing && log && !bad) {
+    return (
+      <Review
+        title="Cronologia"
+        log={log}
+        startAt={reviewAt}
+        fetch={(x) => controls.current?.fetch(x) ?? Promise.resolve(false)}
+        progress={view.download?.fraction}
+        exitLabel="Torna alla diretta"
+        onExit={() => setReviewAt(null)}
+      />
+    );
+  }
+
   if (full && showVideo) {
     return (
       <Screen fixed black>
         <Awake />
-        <Video track={view.videoTrack} state={view.video} full />
-        <View style={{ padding: 24, gap: 16 }}>
-          <Wave levels={view.levels} threshold={mode === 'audio' ? undefined : THRESHOLD_DB[sensitivity]} />
+        <Zoomable>
+          <Video track={view.videoTrack} state={view.video} full />
+        </Zoomable>
+        <View style={{ backgroundColor: '#000', padding: 24, gap: 20 }}>
+          <LiveWave feed={feed} threshold={threshold} />
+          <ZoomChoice value={view.zoom} onChange={(z) => controls.current?.setZoom(z)} />
           <Button label="Riduci" plain onPress={() => setFull(false)} />
         </View>
       </Screen>
@@ -149,9 +187,7 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
       </View>
       {error && <Notice>{error}</Notice>}
 
-      {view?.alarm && (
-        <Button label="Zittisci per 1 minuto" onPress={() => controls.current?.snooze()} />
-      )}
+      {view?.alarm && <Button label="Zittisci per 1 minuto" onPress={() => controls.current?.snooze()} />}
 
       {view && !view.everLive && view.waitingMs > 12000 && (
         <Notice>
@@ -175,51 +211,68 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
         <Notice>Video in pausa: il telefono del bimbo ha lo schermo bloccato. L’audio continua.</Notice>
       )}
 
-      {view?.everLive && (
-        <View style={{ gap: 12 }}>
-          <Wave levels={view.levels} threshold={mode === 'audio' ? undefined : THRESHOLD_DB[sensitivity]} />
-          <T v="soft">{view.noiseAt ? `Ultimo rumore alle ${clock(view.noiseAt)}` : 'Nessun rumore finora'}</T>
-        </View>
-      )}
+      {view?.everLive && !bad && <LiveWave feed={feed} threshold={threshold} />}
       {live && view.micSilent && (
         <Notice>Il microfono del bimbo non capta nulla da un po’. Controlla che non sia coperto.</Notice>
       )}
-      {live && view.lowVolume && mode !== 'buzz' && (
+      {live && view.lowVolume && (
         <Notice>Il volume di questo telefono è basso. Alzalo per sentire.</Notice>
       )}
       {live && battery !== null && battery <= 15 && !view.charging && (
         <Notice>{`Il telefono del bimbo è al ${battery}%. Mettilo in carica.`}</Notice>
+      )}
+      {live && view.record === 'space' && (
+        <Notice>Memoria quasi piena sul telefono del bimbo: non registra più. L’ascolto continua.</Notice>
+      )}
+
+      {log && log.levels.length > 2 && !bad && (
+        <View style={{ gap: 12 }}>
+          <Timeline log={log} follow onPick={onPick} onEvent={onEvent} />
+          {log.segments.length > 0 && (
+            <Button
+              plain
+              label="Rivedi da qui"
+              onPress={() => {
+                const last = log.segments[log.segments.length - 1]!;
+                setReviewAt(picked.current ?? last.start);
+              }}
+            />
+          )}
+        </View>
       )}
 
       {!bad && (
         <>
           <Choice
             label="Avvisami con"
-            value={mode}
-            onChange={(m) => {
-              setMode(m);
-              controls.current?.setMuted(m === 'buzz');
-              controls.current?.setVibrate(m !== 'audio');
-            }}
+            value={notify}
+            onChange={(m) => setSetting('notify', m)}
             options={[
               { value: 'both', label: 'Entrambi' },
               { value: 'audio', label: 'Audio' },
               { value: 'buzz', label: 'Vibrazione' },
             ]}
           />
-          {mode !== 'audio' && (
+          <Choice
+            label={notify === 'audio' ? 'Segna i rumori' : 'Vibra e segna i rumori'}
+            value={sensitivity}
+            onChange={(v) => setSetting('sensitivity', v)}
+            options={[
+              { value: 'alta', label: 'Lievi' },
+              { value: 'media', label: 'Medi' },
+              { value: 'bassa', label: 'Forti' },
+            ]}
+          />
+          {live && view.record === 'unable' && (
+            <T v="soft">Il telefono del bimbo è un iPhone: per ora non può registrare.</T>
+          )}
+          {live && view.record !== 'space' && view.record !== 'unable' && (
             <Choice
-              label="Vibra se il rumore è"
-              value={sensitivity}
-              onChange={(v) => {
-                setSensitivity(v);
-                controls.current?.setSensitivity(v);
-              }}
-              options={[
-                { value: 'alta', label: 'Lieve' },
-                { value: 'media', label: 'Medio' },
-                { value: 'bassa', label: 'Forte' },
-              ]}
+              label="Registra"
+              hint={RECORD_HINT[view.record]}
+              value={view.record}
+              onChange={(m) => controls.current?.setRecord(m)}
+              options={RECORD_OPTIONS}
             />
           )}
         </>
@@ -229,9 +282,7 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
         {(battery !== null || view?.lastLoss) && (
           <View>
             {battery !== null && (
-              <T v="soft">
-                {`Telefono del bimbo: batteria ${battery}%${view?.charging ? ', in carica' : ''}`}
-              </T>
+              <T v="soft">{`Telefono del bimbo: batteria ${battery}%${view?.charging ? ', in carica' : ''}`}</T>
             )}
             {view?.lastLoss && (
               <T v="soft">

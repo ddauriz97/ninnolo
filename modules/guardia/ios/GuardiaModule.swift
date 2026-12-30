@@ -6,9 +6,10 @@ import UIKit
 public class GuardiaModule: Module {
   public func definition() -> ModuleDefinition {
     Name("Guardia")
-    Events("onTick", "onAlarm")
+    Events("onTick", "onAlarm", "onSegment")
 
     OnCreate {
+      Lens.shared.register()
       Watchdog.shared.onTick = { [weak self] in self?.sendEvent("onTick", [:]) }
       Watchdog.shared.onAlarm = { [weak self] active in
         self?.sendEvent("onAlarm", ["active": active])
@@ -28,7 +29,45 @@ public class GuardiaModule: Module {
     Function("arm") { (ms: Int) in Watchdog.shared.arm(seconds: Double(ms) / 1000) }
     Function("beat") { Watchdog.shared.beat() }
     Function("snooze") { (ms: Int) in Watchdog.shared.snooze(seconds: Double(ms) / 1000) }
+    Function("setSound") { (name: String) in Watchdog.shared.setSound(name) }
     Function("testAlarm") { Watchdog.shared.test() }
+
+    // WebRTC su iPhone non dà accesso al microfono: per ora questo telefono non registra.
+    Function("canRecord") { () -> Bool in false }
+    Function("record") { (_: String, _: String, _: Int, _: Int) in }
+    AsyncFunction("recordEnd") { () in }
+    Function("mark") { () in }
+    Function("setZoom") { (factor: Double) in Lens.shared.set(factor) }
+    Function("takeLevels") { () -> [Double] in [] }
+
+    Function("freeSpace") { () -> Double in
+      let home = URL(fileURLWithPath: NSHomeDirectory())
+      let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+      return Double(values?.volumeAvailableCapacityForImportantUsage ?? 0)
+    }
+
+    Function("readChunk") { (path: String, offset: Double, length: Int) -> String? in
+      guard let file = FileHandle(forReadingAtPath: path) else { return nil }
+      defer { try? file.close() }
+      do {
+        try file.seek(toOffset: UInt64(offset))
+        return try file.read(upToCount: length)?.base64EncodedString()
+      } catch {
+        return nil
+      }
+    }
+
+    Function("writeChunk") { (path: String, offset: Double, data: String) in
+      guard let bytes = Data(base64Encoded: data) else { return }
+      if !FileManager.default.fileExists(atPath: path) {
+        FileManager.default.createFile(atPath: path, contents: nil)
+      }
+      let file = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
+      defer { try? file.close() }
+      try file.truncate(atOffset: UInt64(offset))
+      try file.seek(toOffset: UInt64(offset))
+      try file.write(contentsOf: bytes)
+    }
     Function("buzz") { Watchdog.shared.buzz() }
     Function("getAddresses") { () -> [String] in localAddresses() }
 

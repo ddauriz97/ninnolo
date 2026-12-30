@@ -23,6 +23,7 @@ final class Watchdog {
   private var silence: AVAudioPlayer?
   private var alarm: AVAudioPlayer?
   private var testing = false
+  private var sound = "carillon"
 
   private static let closedId = "ninnolo.interrotto"
 
@@ -88,15 +89,20 @@ final class Watchdog {
     }
   }
 
+  func setSound(_ name: String) {
+    queue.async { self.sound = name }
+  }
+
   func test() {
     queue.async {
       if self.timer == nil {
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         try? AVAudioSession.sharedInstance().setActive(true)
       }
+      self.hush()
       self.testing = true
       self.ring()
-      self.queue.asyncAfter(deadline: .now() + 3) {
+      self.queue.asyncAfter(deadline: .now() + 4) {
         self.testing = false
         if !self.armed { self.hush() }
       }
@@ -111,8 +117,8 @@ final class Watchdog {
   private func tick() {
     ticks += 1
     if armed && alarm == nil && now >= snoozedUntil && now - lastBeat > timeout { ring() }
-    // La vibrazione di iOS non ha il ciclo continuo: si ripete a ogni secondo.
-    if alarm != nil && !testing && ticks % 2 == 0 {
+    // La vibrazione di iOS non ha il ciclo continuo: si ripete ogni due secondi.
+    if alarm != nil && !testing && ticks % 4 == 0 {
       AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
     }
     // Ogni 5 secondi: dopo una telefonata sessione e suono di fondo vanno riavviati.
@@ -144,27 +150,23 @@ final class Watchdog {
   }
 
   private func keepAlive() {
-    silence = try? AVAudioPlayer(data: Watchdog.wav { _ in 0 })
+    silence = try? AVAudioPlayer(data: Watchdog.wav([Double](repeating: 0, count: Watchdog.rate)))
     silence?.numberOfLoops = -1
     silence?.play()
   }
 
   private func ring() {
     guard alarm == nil else { return }
-    let player = try? AVAudioPlayer(data: Watchdog.wav { i in
-      let half = Watchdog.rate / 2
-      let position = i % half
-      let edge = min(1, Double(min(position, half - 1 - position)) / 300)
-      let frequency = i < half ? 880.0 : 1174.7
-      return sin(2 * .pi * frequency * Double(position) / Double(Watchdog.rate)) * edge * 0.9
-    })
+    let player = try? AVAudioPlayer(data: Watchdog.wav(Watchdog.melody(sound)))
     player?.numberOfLoops = -1
-    player?.volume = 1
+    player?.volume = testing ? 0.8 : 0.3
     guard let player, player.play() else {
       // Al prossimo giro si riprova; intanto almeno vibra.
       AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
       return
     }
+    // Comincia piano e cresce in 20 secondi: non spaventa, ma non si può ignorare.
+    if !testing { player.setVolume(1, fadeDuration: 20) }
     alarm = player
     onAlarm?(true)
   }
@@ -211,13 +213,64 @@ final class Watchdog {
 
   private static let rate = 22050
 
-  /// Un secondo di audio WAV mono a 16 bit.
-  private static func wav(_ sample: (Int) -> Double) -> Data {
+  private struct Note {
+    let at: Double
+    let frequency: Double
+    let length: Double
+    let volume: Double
+  }
+
+  /// Suoni dolci, da carillon, uguali a quelli di Android.
+  private static func melody(_ name: String) -> [Double] {
+    let seconds: Double
+    let notes: [Note]
+    switch name {
+    case "dindon":
+      seconds = 3.0
+      notes = [
+        Note(at: 0, frequency: 659.3, length: 1.2, volume: 1),
+        Note(at: 0.55, frequency: 523.3, length: 1.6, volume: 0.9)
+      ]
+    case "gocce":
+      seconds = 2.6
+      notes = [
+        Note(at: 0, frequency: 880, length: 0.35, volume: 0.8),
+        Note(at: 0.22, frequency: 1108.7, length: 0.35, volume: 0.9),
+        Note(at: 0.44, frequency: 1318.5, length: 0.5, volume: 1)
+      ]
+    default:
+      seconds = 3.6
+      notes = [
+        Note(at: 0, frequency: 784, length: 0.9, volume: 0.9),
+        Note(at: 0.3, frequency: 659.3, length: 0.9, volume: 0.8),
+        Note(at: 0.6, frequency: 784, length: 0.9, volume: 0.9),
+        Note(at: 0.9, frequency: 1046.5, length: 1.6, volume: 1)
+      ]
+    }
+    var out = [Double](repeating: 0, count: Int(Double(rate) * seconds))
+    for note in notes {
+      let from = Int(note.at * Double(rate))
+      let count = min(out.count - from, Int(note.length * Double(rate)))
+      for i in 0..<count {
+        let t = Double(i) / Double(rate)
+        let attack = min(1.0, t / 0.008)
+        let fade = attack * exp(-4.5 * t / note.length)
+        let angle = 2 * Double.pi * note.frequency * t
+        let wave = sin(angle) + 0.3 * exp(-6 * t) * sin(2 * angle)
+        out[from + i] += wave * fade * note.volume
+      }
+    }
+    let top = out.map { abs($0) }.max() ?? 1
+    return out.map { $0 / top * 0.85 }
+  }
+
+  /// Audio WAV mono a 16 bit.
+  private static func wav(_ samples: [Double]) -> Data {
     var data = Data()
     func put<T: FixedWidthInteger>(_ value: T) {
       withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
     }
-    let bytes = UInt32(rate * 2)
+    let bytes = UInt32(samples.count * 2)
     data.append(contentsOf: Array("RIFF".utf8))
     put(UInt32(36) + bytes)
     data.append(contentsOf: Array("WAVEfmt ".utf8))
@@ -230,7 +283,7 @@ final class Watchdog {
     put(UInt16(16))
     data.append(contentsOf: Array("data".utf8))
     put(bytes)
-    for i in 0..<rate { put(Int16(sample(i) * Double(Int16.max))) }
+    for sample in samples { put(Int16(sample * Double(Int16.max))) }
     return data
   }
 }

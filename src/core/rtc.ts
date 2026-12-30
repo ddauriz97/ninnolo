@@ -46,10 +46,45 @@ export interface Heartbeat {
   charging: boolean;
   /** 'paused': accesa, ma il telefono del bimbo ha lo schermo spento. */
   video: 'off' | 'on' | 'paused';
+  /** Due letture ogni mezzo secondo, solo per disegnare l'onda. */
+  fine: number[];
+  zoom: number;
+  record: RecordState;
+}
+
+export type RecordMode = 'no' | 'clip' | 'full';
+/** 'space': memoria piena. 'unable': questo telefono non sa registrare. */
+export type RecordState = RecordMode | 'space' | 'unable';
+
+/** Comandi che il genitore può dare al telefono del bimbo. */
+export type Command =
+  | { t: 'watch'; on: boolean }
+  | { t: 'zoom'; v: number }
+  | { t: 'rec'; v: RecordMode }
+  | { t: 'sens'; v: 'bassa' | 'media' | 'alta' };
+
+export const MAX_ZOOM = 4;
+
+export function parseCommand(m: any): Command | null {
+  if (m?.t === 'watch' && typeof m.on === 'boolean') return { t: 'watch', on: m.on };
+  if (m?.t === 'zoom' && m.v >= 1 && m.v <= MAX_ZOOM) return { t: 'zoom', v: m.v };
+  if (m?.t === 'rec' && ['no', 'clip', 'full'].includes(m.v)) return { t: 'rec', v: m.v };
+  if (m?.t === 'sens' && ['bassa', 'media', 'alta'].includes(m.v)) return { t: 'sens', v: m.v };
+  return null;
+}
+
+export function parseJson(data: unknown): any {
+  if (typeof data !== 'string' || data.length > 256 * 1024) return null;
+  try {
+    const m = JSON.parse(data);
+    return m && typeof m === 'object' ? m : null;
+  } catch {
+    return null;
+  }
 }
 
 export function parseHeartbeat(data: unknown): Heartbeat | 'bye' | null {
-  if (typeof data !== 'string' || data.length > 500) return null;
+  if (typeof data !== 'string' || data.length > 1000) return null;
   try {
     const m = JSON.parse(data);
     if (m.t === 'bye') return 'bye';
@@ -60,6 +95,9 @@ export function parseHeartbeat(data: unknown): Heartbeat | 'bye' | null {
       battery: typeof m.battery === 'number' ? m.battery : -1,
       charging: m.charging === true,
       video: m.video === 'on' || m.video === 'paused' ? m.video : 'off',
+      fine: Array.isArray(m.fine) ? m.fine.slice(0, 4).map((v: any) => Math.min(1, Math.max(0, Number(v) || 0))) : [],
+      zoom: m.zoom >= 1 && m.zoom <= MAX_ZOOM ? m.zoom : 1,
+      record: ['clip', 'full', 'space', 'unable'].includes(m.record) ? m.record : 'no',
     };
   } catch {
     return null;

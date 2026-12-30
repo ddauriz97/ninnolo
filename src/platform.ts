@@ -51,8 +51,3 @@ export async function deviceId(): Promise<string> {
 
 export const loadPairing = () => SecureStore.getItemAsync('pairing').catch(() => null);
 export const savePairing = (code: string) => SecureStore.setItemAsync('pairing', code).catch(() => {});
-
-export const loadVideoChoice = () =>
-  SecureStore.getItemAsync('video').then((v) => v !== 'no', () => true);
-export const saveVideoChoice = (on: boolean) =>
-  SecureStore.setItemAsync('video', on ? 'si' : 'no').catch(() => {});

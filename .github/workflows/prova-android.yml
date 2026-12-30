@@ -1,0 +1,52 @@
+name: Prova Android
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prova-${{ github.ref }}
+  cancel-in-progress: true
+# Codice finto, usato solo tra l'emulatore e il telefono simulato.
+env:
+  EXPO_PUBLIC_PROVA: NIN1/AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw/47651/10.0.2.2
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - name: Strumenti video
+        timeout-minutes: 10
+        run: |
+          for i in 1 2 3; do
+            sudo timeout 150 apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=3 update -qq || true
+            sudo timeout 200 apt-get install -y -qq --no-install-recommends ffmpeg imagemagick >/dev/null && exit 0
+          done
+          exit 1
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compila
+        working-directory: android
+        run: ./gradlew assembleRelease :guardia:assembleDebugAndroidTest -PreactNativeArchitectures=x86_64 --no-daemon -q
+      - name: Accelerazione dell'emulatore
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Prove sull'emulatore
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -no-boot-anim -camera-back emulated -camera-front emulated
+          script: bash test/e2e/avvia.sh

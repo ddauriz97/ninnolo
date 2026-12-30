@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaRecorder
 import com.oney.WebRTCModule.WebRTCModuleOptions
+import com.oney.WebRTCModule.videoEffects.ProcessorProvider
 import expo.modules.core.interfaces.ApplicationLifecycleListener
 import expo.modules.core.interfaces.Package
 import org.webrtc.audio.JavaAudioDeviceModule
@@ -21,6 +22,7 @@ class GuardiaPackage : Package {
             .setAudioSource(MediaRecorder.AudioSource.MIC)
             .setUseHardwareAcousticEchoCanceler(false)
             .setUseHardwareNoiseSuppressor(false)
+            .setSamplesReadyCallback(Studio)
             .setAudioAttributes(
               AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -28,6 +30,7 @@ class GuardiaPackage : Package {
                 .build()
             )
             .createAudioDeviceModule()
+        ProcessorProvider.addProcessor("obiettivo") { Lens() }
       }
     })
 }

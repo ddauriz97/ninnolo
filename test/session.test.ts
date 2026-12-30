@@ -4,6 +4,7 @@ import wrtc from '@roamhq/wrtc';
 import { afterEach, expect, it } from 'vitest';
 import { BabySession } from '../src/core/baby';
 import { ParentSession } from '../src/core/parent';
+import { SessionLog } from '../src/core/log';
 import { Rtc } from '../src/core/rtc';
 import { Pairing, newKey } from '../src/core/protocol';
 
@@ -41,7 +42,14 @@ function fakeMic() {
 
 async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
   const mic = fakeMic();
+  const files = new Map<string, Buffer>();
+  const commands: any[] = [];
+  let noisy = false;
+  const log = new SessionLog('s' + Math.random().toString(36).slice(2), Date.now());
   const s = new BabySession({
+    log, fineLevels: () => [0.1, 0.2], status: () => ({ zoom: 2, record: 'clip' }),
+    read: (id, o, n) => files.get(id)?.subarray(o, o + n).toString('base64') ?? null,
+    onCommand: (c) => commands.push(c), onLevel: (v) => (noisy = v),
     rtc, key, stream: mic.stream, now: Date.now, zeroMeansDead,
     battery: () => ({ level: 0.8, charging: true }), onChange: () => {},
   });
@@ -62,16 +70,19 @@ async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
     (s as any).anchor.forEach((p: any) => p.close());
   };
   cleanup.push(kill);
-  return { s, mic, kill, port: (server.address() as net.AddressInfo).port, stopTicks: () => clearInterval(h) };
+  return { s, mic, log, files, commands, isNoisy: () => noisy, kill, port: (server.address() as net.AddressInfo).port, stopTicks: () => clearInterval(h) };
 }
 
 function parent(pairing: Pairing, id = 'g1') {
+  const got = new Map<string, Buffer>();
   const s = new ParentSession({
+    onHeartbeat: () => {}, onLog: () => {}, onProgress: () => {},
+    write: (seg, o, d) => got.set(seg.id, Buffer.concat([(got.get(seg.id) ?? Buffer.alloc(0)).subarray(0, o), Buffer.from(d, 'base64')])),
     rtc, pairing, id, name: 'Papà ❤', now: Date.now,
     connect: (host, port) => net.connect({ host, port }) as any, onChange: () => {},
   });
   // Stessa regola dell'allarme nativo: 10 secondi senza battito.
-  const p = { s, lastBeat: Date.now(), beats: 0 };
+  const p = { s, got, lastBeat: Date.now(), beats: 0 };
   const h = setInterval(() => {
     s.tick();
     if (s.healthy()) { p.lastBeat = Date.now(); p.beats++; }
@@ -228,3 +239,59 @@ it('video: torna da solo dopo una riconnessione', async () => {
   await until(() => p.s.video !== 'live', 8000, 'caduto');
   await until(() => p.s.video === 'live', 25000, 'tornato');
 }, 60000);
+
+it('cronologia: rumori e livelli arrivano al genitore, anche a chi si collega dopo', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  b.mic.amp = 0.001;
+  await sleep(2500);
+  b.mic.amp = 0.5;
+  await until(() => b.isNoisy(), 6000, 'rumore riconosciuto');
+  await sleep(1500);
+  b.mic.amp = 0.001;
+  await until(() => !b.isNoisy(), 12000, 'rumore finito');
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.s.log.data?.events.length === 1, 9000, 'evento ricevuto');
+  const e = p.s.log.data!.events[0]!;
+  expect(e.start).toBeGreaterThan(1000);
+  expect(e.end - e.start).toBeGreaterThan(1500);
+  expect(p.s.log.data!.levels.length).toBeGreaterThan(8);
+  await until(() => p.s.log.data!.levels.length >= b.log.levels.length - 2, 4000, 'allineato');
+  expect(b.log.levels.startsWith(p.s.log.data!.levels)).toBe(true);
+  expect(Math.abs(p.s.log.data!.startedAt - b.log.startedAt)).toBeLessThan(500);
+}, 60000);
+
+it('filmati: copia identica, e riprende dopo una caduta senza toccare il battito', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.beats > 1, 9000, 'live');
+  const data = Buffer.from(Uint8Array.from({ length: 6_000_001 }, (_, i) => (i * 31 + (i >> 9)) & 255));
+  b.files.set('f1', data);
+  b.log.addSegment({ id: 'f1', kind: 'clip', start: 0, end: 9000, bytes: data.length, video: true });
+  await until(() => p.s.log.data?.segments.length === 1, 4000, 'elenco');
+  const seg = p.s.log.data!.segments[0]!;
+  const started = Date.now();
+  const done = p.s.downloads.get(seg, true);
+  await until(() => (p.got.get('f1')?.length ?? 0) > 500_000, 9000, 'in corso');
+  (b.s as any).conns.forEach((c: any) => c.pc.close());
+  expect(await done).toBe(true);
+  expect(p.got.get('f1')!.equals(data)).toBe(true);
+  console.log('6 MB con caduta in', Date.now() - started, 'ms');
+  b.log.removeSegments(new Set(['f1']));
+  b.log.addSegment({ ...seg, id: 'f2' });
+  expect(await p.s.downloads.get({ ...seg, id: 'f2' }, true)).toBe(false);
+}, 60000);
+
+it('comandi: arrivano solo quelli validi', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.beats > 0, 9000, 'live');
+  expect(p.s.heartbeat).toMatchObject({ zoom: 2, record: 'clip' });
+  p.s.command({ t: 'zoom', v: 3 });
+  p.s.command({ t: 'zoom', v: 99 });
+  p.s.command({ t: 'rec', v: 'full' });
+  await sleep(500);
+  expect(b.commands).toEqual([{ t: 'zoom', v: 3 }, { t: 'rec', v: 'full' }]);
+}, 20000);

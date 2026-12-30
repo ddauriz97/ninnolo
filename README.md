@@ -8,7 +8,8 @@
 Baby monitor audio e video per Android e iPhone. Gratis, senza account, pubblicità o server: audio e video
 passano solo sulla rete locale, cifrati, da un telefono all'altro.
 
-**Stato: compila per Android e iPhone, mai provata su telefoni veri.** Non usarla da sola finché non hai completato le
+**Stato: in prova.** Su Android gira anche a schermo spento; su iPhone compila ma non è ancora stata
+provata su un telefono vero. Non usarla da sola finché non hai completato le
 prove in fondo a questa pagina.
 
 ## Come si usa
@@ -23,9 +24,24 @@ prove in fondo a questa pagina.
 
 Al buio completo il video non mostra nulla: i telefoni non hanno la visione notturna. Serve una lucina.
 
-Se l'audio manca per 10 secondi, il telefono del genitore suona e vibra, e intanto prova a
+Se l'audio manca per 10 secondi (si cambia nelle Impostazioni), il telefono del genitore suona e vibra, e intanto prova a
 ricollegarsi. Succede anche se si ferma il microfono, se si scarica il telefono del bimbo o se
 qualcuno chiude l'app in camera.
+
+## Cronologia, registrazioni e zoom
+
+- Sul telefono del genitore c'è la **cronologia**: scorrila per tornare indietro. I pallini sono i
+  rumori; toccane uno per rivederlo. La riga sotto l'onda indica dove c'è un filmato.
+- **Registra** offre tre scelte: niente, solo i rumori (da 10 secondi prima a 15 dopo) oppure tutto.
+  I filmati nascono sul telefono del bimbo; quelli dei rumori si copiano da soli su quello del
+  genitore. Non vanno mai su internet.
+- La registrazione completa resta sul telefono del bimbo, in file da 5 minuti che il genitore scarica
+  quando li apre. Occupa circa 500 MB l'ora; sotto i 500 MB liberi si ferma.
+- Un iPhone può ascoltare e rivedere tutto, ma **per ora non registra** se è lui nella stanza.
+- Lo **zoom della fotocamera** (1-4×) ritaglia prima di trasmettere: il dettaglio resta buono e vale
+  anche per la registrazione. Sul video a tutto schermo puoi anche pizzicare, solo per te.
+
+Prima di registrare in casa d'altri, avvisa chi c'è.
 
 Su Android l'allarme usa il volume della sveglia. Su iPhone usa il volume normale: tienilo alto.
 
@@ -69,6 +85,8 @@ Per ogni coppia: Android/Android, iPhone/iPhone, iPhone in camera con Android al
 - [ ] Telefonata in arrivo sul telefono del bimbo: allarme, poi ripresa
 - [ ] Video: diretta, cambio fotocamera, schermo oscurato per 2 ore, temperatura del telefono in carica
 - [ ] Blocco e sblocco del telefono del bimbo: il video va in pausa e poi riparte, l'audio non si ferma
+- [ ] Registrazione di un pianto vero: ci sono i 10 secondi prima, audio e video vanno insieme
+- [ ] Registrazione completa per 2 ore con il telefono in carica: temperatura e spazio occupato
 - [ ] Un respiro o un lamento leggero si sente dall'altra stanza
 - [ ] Allarme udibile con suoneria silenziosa e Non disturbare
 
@@ -84,5 +102,7 @@ modelli chiudono le app in background.
 - `src/core`: protocollo, collegamento e controlli. Non dipende da React Native.
 - `modules/guardia`: servizio in background e allarme, in Kotlin e Swift. L'allarme è nativo e suona
   se JavaScript smette di dare il battito: su Android i timer JS si fermano a schermo spento.
+- `test/e2e`: l'app vera su un emulatore Android, con il secondo telefono simulato
+  (**Actions > Prova Android**).
 - `patches`: disattiva il monitor di rete di WebRTC, che su Android scarta l'interfaccia hotspot.
 - `android` e `ios` si generano con `npx expo prebuild`: non vanno modificate a mano.

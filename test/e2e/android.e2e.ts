@@ -1,0 +1,260 @@
+/** L'app vera su un telefono Android virtuale, con un secondo telefono simulato qui. */
+import { execFileSync, execSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import wrtc from '@roamhq/wrtc';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { BabySession } from '../../src/core/baby';
+import { SessionLog } from '../../src/core/log';
+import { ParentSession } from '../../src/core/parent';
+import { decodePairing } from '../../src/core/protocol';
+import { Rtc } from '../../src/core/rtc';
+
+const W = wrtc as any;
+const APP = 'it.ninnolo.app';
+const rtc: Rtc = {
+  createPeer: () => new W.RTCPeerConnection({ iceServers: [] }),
+  description: (type, sdp) => ({ type, sdp }),
+  candidate: (c) => c,
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const adb = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 64e6 });
+const sh = (c: string) => adb('shell', c).toString();
+async function until(f: () => boolean | Promise<boolean>, ms: number, what: string) {
+  const end = Date.now() + ms;
+  while (!(await f())) {
+    if (Date.now() > end) {
+      shot('scaduto-' + what);
+      throw new Error('scaduto: ' + what);
+    }
+    await sleep(200);
+  }
+}
+const screen = () => adb('exec-out', 'screencap', '-p');
+/** Le immagini finiscono nel registro della build, in piccolo. */
+function shot(name: string) {
+  fs.writeFileSync('/tmp/s.png', screen());
+  const jpg = execSync('convert /tmp/s.png -resize 300x -quality 55 jpg:- | base64 -w0').toString();
+  console.log(`\n@@FOTO ${name.replace(/\W+/g, '-')} ${jpg}\n`);
+}
+function find(text: string): [number, number] | null {
+  try {
+    sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null 2>&1');
+    const xml = sh('cat /sdcard/u.xml');
+    for (const m of xml.matchAll(/<node [^>]*>/g)) {
+      const n = m[0];
+      const label = /text="([^"]*)"/.exec(n)![1] || /content-desc="([^"]*)"/.exec(n)![1];
+      if (label !== text) continue;
+      const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n)!.slice(1).map(Number);
+      if (b[3]! - b[1]! < 5) continue;
+      return [(b[0]! + b[2]!) / 2, (b[1]! + b[3]!) / 2];
+    }
+  } catch {}
+  return null;
+}
+async function tap(text: string, scroll = false) {
+  let p: [number, number] | null = null;
+  await until(() => {
+    p = find(text);
+    if (!p && scroll) sh('input swipe 500 1500 500 900 300');
+    return !!p;
+  }, 60000, 'trovare ' + text);
+  sh(`input tap ${p![0]} ${p![1]}`);
+  await sleep(700);
+}
+/** Dove l'onda si muove, Android non elenca i pulsanti: si tocca per posizione (su 300 punti). */
+async function tapAt(x: number, y: number) {
+  sh(`input tap ${x * 3.6} ${y * 3.6}`);
+  await sleep(700);
+}
+const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
+const probe = (f: string) =>
+  JSON.parse(execSync(`ffprobe -v error -show_format -show_streams -count_frames -of json ${f}`, { maxBuffer: 64e6 }).toString());
+
+beforeAll(() => {
+  adb('root');
+  execSync('sleep 3; adb wait-for-device');
+  for (const p of ['CAMERA', 'RECORD_AUDIO', 'POST_NOTIFICATIONS']) sh(`pm grant ${APP} android.permission.${p}`);
+  // Le macchine di prova sono lente: niente finestre "non risponde" di altre app.
+  sh('settings put global hide_error_dialogs 1; am force-stop com.google.android.apps.nexuslauncher');
+  adb('forward', 'tcp:47650', 'tcp:47650');
+});
+afterAll(() => {
+  console.log('CRASH:', crashes().slice(0, 6000) || 'nessuno');
+  console.log(adb('logcat', '-d', '-s', 'Ninnolo:*', 'ReactNativeJS:*').toString().slice(-4000));
+});
+
+it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () => {
+  sh(`monkey -p ${APP} 1`);
+  await until(() => !!find('Con il bimbo'), 90000, 'apertura');
+  shot('home');
+  await tap('Con il bimbo');
+  let code: string | null = null;
+  await until(() => {
+    const png = PNG.sync.read(screen());
+    code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data ?? null;
+    return !!code;
+  }, 60000, 'QR');
+  shot('bimbo-qr');
+  const pairing = { ...decodePairing(code!)!, addresses: ['127.0.0.1'] };
+  const got = new Map<string, Buffer>();
+  const fine: number[][] = [];
+  const p = new ParentSession({
+    rtc, pairing, id: 'prova', name: 'Prova', now: Date.now,
+    connect: (host, port) => net.connect({ host, port }) as any,
+    onChange: () => {}, onLog: () => {}, onProgress: () => {},
+    onHeartbeat: (h) => fine.push(h.fine),
+    write: (s, o, d) => got.set(s.id, Buffer.concat([(got.get(s.id) ?? Buffer.alloc(0)).subarray(0, o), Buffer.from(d, 'base64')])),
+  });
+  const h = setInterval(() => p.tick(), 500);
+  try {
+    p.setWatching(true);
+    await until(() => p.heartbeat !== null, 40000, 'battito');
+    console.log('battito', p.heartbeat, 'stato', p.state);
+    await until(() => p.video === 'live', 40000, 'video');
+    p.command({ t: 'zoom', v: 3 });
+    p.command({ t: 'rec', v: 'full' });
+    await until(() => p.heartbeat!.zoom === 3 && p.heartbeat!.record === 'full', 5000, 'comandi');
+    await sleep(3000);
+    shot('bimbo-zoom');
+    await sleep(9000);
+    expect(p.video).toBe('live');
+    // Cambiando modalità il file continuo si chiude ed entra nell'elenco.
+    expect(p.log.data!.segments).toEqual([]);
+    p.command({ t: 'rec', v: 'clip' });
+    await until(() => (p.log.data?.segments.length ?? 0) > 0, 15000, 'filmato in elenco');
+    const s = p.log.data!.segments[0]!;
+    console.log('filmato', s, 'levels', p.log.data!.levels, 'fine', JSON.stringify(fine.slice(-4)));
+    expect(s.video).toBe(true);
+    expect(await p.downloads.get(s, true)).toBe(true);
+    fs.writeFileSync('/tmp/scaricato.mp4', got.get(s.id)!);
+    const info = probe('/tmp/scaricato.mp4');
+    console.log(info.streams.map((x: any) => [x.codec_name, x.width, x.height, x.duration, x.nb_read_frames, x.r_frame_rate]), info.format.duration);
+    expect(info.streams.map((x: any) => x.codec_name).sort()).toEqual(['aac', 'h264']);
+    expect(Number(info.format.duration)).toBeGreaterThan(9);
+    execSync('ffmpeg -v error -y -ss 5 -i /tmp/scaricato.mp4 -frames:v 1 /tmp/f.png && convert /tmp/f.png -resize 300x -quality 55 /tmp/f.jpg');
+    console.log('\n@@FOTO fotogramma ' + fs.readFileSync('/tmp/f.jpg').toString('base64') + '\n');
+  } finally {
+    clearInterval(h);
+    p.stop();
+  }
+  await sleep(2000);
+  // Un rumore vero nel microfono virtuale non si può fare: si riapre e si guarda l'elenco.
+  sh(`am force-stop ${APP}`);
+  sh(`monkey -p ${APP} 1`);
+  for (let i = 0; i < 3; i++) {
+    await tap('Impostazioni');
+    await sleep(600);
+    if (!i) shot('impostazioni');
+    await tap(['Din don', 'Gocce', 'Carillon'][i]!);
+    await tap('Fatto', true);
+    await tap('Registrazioni');
+    await tap('Indietro');
+  }
+  shot('di-nuovo-home');
+  await tap('Registrazioni');
+  await sleep(1500);
+  shot('registrazioni');
+  await tapAt(90, 131);
+  await sleep(4000);
+  shot('revisione-bimbo');
+  expect(crashes()).not.toContain(APP);
+});
+
+it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
+  const pairing = decodePairing(process.env.EXPO_PUBLIC_PROVA!)!;
+  const src = new W.nonstandard.RTCAudioSource();
+  const track = src.createTrack();
+  let amp = 0.002;
+  let n = 0;
+  const mic = setInterval(() => {
+    const samples = new Int16Array(480);
+    for (let i = 0; i < 480; i++) samples[i] = Math.sin((n++ * 2 * Math.PI * 440) / 48000) * amp * (0.6 + 0.4 * Math.sin(n / 9000)) * 32767;
+    src.onData({ samples, sampleRate: 48000, bitsPerSample: 16, channelCount: 1, numberOfFrames: 480 });
+  }, 10);
+  const cam = new W.nonstandard.RTCVideoSource();
+  const video = cam.createTrack();
+  const frame = new Uint8ClampedArray((960 * 540 * 3) / 2).fill(128);
+  let k = 0;
+  const camera = setInterval(() => {
+    for (let y = 0; y < 540; y++) for (let x = 0; x < 960; x += 1) frame[y * 960 + x] = ((x + k * 8) >> 6) % 2 === (y >> 6) % 2 ? 210 : 60;
+    k++;
+    cam.onFrame({ width: 960, height: 540, data: frame });
+  }, 100);
+  if (!fs.existsSync('/tmp/scaricato.mp4')) {
+    execSync('ffmpeg -v error -f lavfi -i testsrc=s=960x540:r=15 -f lavfi -i sine=440 -t 12 -pix_fmt yuv420p /tmp/scaricato.mp4');
+  }
+  const clip = fs.readFileSync('/tmp/scaricato.mp4');
+  const log = new SessionLog('sprova1', Date.now() - 150000);
+  for (let t = log.startedAt; t < Date.now(); t += 500) {
+    const at = (t - log.startedAt) / 1000;
+    log.push((at > 40 && at < 48) || (at > 100 && at < 112) ? 0.3 : 0.004 + 0.004 * Math.random(), t);
+  }
+  log.addSegment({ id: 'clip-1', kind: 'clip', start: 33000, end: 33000 + 12000, bytes: clip.length, video: true });
+  log.addSegment({ id: 'clip-2', kind: 'clip', start: 95000, end: 95000 + 12000, bytes: clip.length, video: true });
+  let zoom = 1;
+  const b = new BabySession({
+    rtc, key: pairing.key, stream: new W.MediaStream([track]), now: Date.now, zeroMeansDead: false,
+    battery: () => ({ level: 0.6, charging: true }), onChange: () => {}, log,
+    read: (_, o, len) => clip.subarray(o, o + len).toString('base64'),
+    fineLevels: () => [0.5 + Math.random(), 0.5 + Math.random()], status: () => ({ zoom, record: 'clip' }),
+    onCommand: (c) => { if (c.t === 'zoom') zoom = c.v; }, onLevel: () => {},
+  });
+  await b.start();
+  await b.setCamera(video);
+  const server = net.createServer((x) => b.accept(x as any)).listen(pairing.port, '0.0.0.0');
+  const h = setInterval(() => b.tick(), 500);
+  try {
+    sh(`am force-stop ${APP}`);
+    sh(`monkey -p ${APP} 1`);
+    await tap('PROVA');
+    await until(() => b.listeners.some((l) => l.connected), 40000, 'app collegata');
+    await sleep(8000);
+    shot('genitore');
+    // Fluidità misurata da Android, con l'onda in movimento.
+    sh(`dumpsys gfxinfo ${APP} reset`);
+    amp = 0.4;
+    await sleep(8000);
+    console.log(sh(`dumpsys gfxinfo ${APP} | head -40`).split('\n').filter((l) => /Total frames|Janky|percentile/.test(l)).join('\n'));
+    shot('genitore-rumore');
+    amp = 0.002;
+    const w = sh(`find /data/data/${APP}/files/sessioni -name '*.mp4' -size +1k`);
+    console.log('copiati:', w);
+    expect(w).toContain('clip-1');
+    expect(w).toContain('clip-2');
+    sh('input swipe 500 1600 500 700 300');
+    await sleep(1000);
+    shot('genitore-sotto');
+    await tapAt(150, 249);
+    await sleep(4000);
+    shot('revisione');
+    await tapAt(62, 556);
+    await sleep(3000);
+    shot('revisione-prima');
+    await tapAt(215, 612);
+    shot('di-nuovo-diretta');
+    // Schermo bloccato: il collegamento deve reggere.
+    sh('input keyevent 26');
+    await sleep(20000);
+    expect(b.listeners.some((l) => l.connected)).toBe(true);
+    sh('input keyevent 26; wm dismiss-keyguard');
+    await sleep(2000);
+    b.stop();
+    clearInterval(h);
+    server.close();
+    await sleep(14000);
+    shot('allarme');
+    const audio = sh('dumpsys audio | grep -i "USAGE_ALARM" | head -3');
+    console.log('allarme:', audio);
+    expect(audio).toContain('ALARM');
+  } finally {
+    clearInterval(h);
+    clearInterval(mic);
+    clearInterval(camera);
+    server.close();
+    b.stop();
+  }
+  expect(crashes()).not.toContain(APP);
+});
