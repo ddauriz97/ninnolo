@@ -21,6 +21,8 @@ export const nativePath = (uri: string) => decodeURIComponent(uri.replace(/^file
 export function openSession(id: string): string {
   const dir = folder(id);
   dir.create({ intermediates: true, idempotent: true });
+  // I filmati non devono finire su iCloud con il backup del telefono.
+  guardia.keepOutOfBackup(nativePath(root().uri));
   return nativePath(dir.uri).replace(/\/$/, '');
 }
 

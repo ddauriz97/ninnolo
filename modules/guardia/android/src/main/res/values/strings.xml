@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Per le lingue che l'app non ha. Le traduzioni sono in locales/system. -->
+<resources>
+  <string name="monitor_active">Monitor on</string>
+  <string name="monitor_closed">Monitor interrupted</string>
+  <string name="monitor_closed_hint">Ninnolo has closed. Tap to reopen it.</string>
+</resources>

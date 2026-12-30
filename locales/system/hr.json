@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Kamera služi da roditelj vidi bebu i za čitanje QR koda.",
+    "NSMicrophoneUsageDescription": "Mikrofon služi da roditelj čuje bebinu sobu.",
+    "NSLocalNetworkUsageDescription": "Ninnolo koristi lokalnu mrežu za povezivanje mobitela kod bebe s mobitelom roditelja."
+  },
+  "monitor_active": "Nadzor je uključen",
+  "monitor_closed": "Nadzor je prekinut",
+  "monitor_closed_hint": "Aplikacija Ninnolo se zatvorila. Dodirnite da je ponovno otvorite."
+}

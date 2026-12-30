@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Camera được dùng để bố mẹ nhìn thấy bé và để đọc mã QR.",
+    "NSMicrophoneUsageDescription": "Micrô được dùng để bố mẹ nghe được âm thanh trong phòng của bé.",
+    "NSLocalNetworkUsageDescription": "Ninnolo dùng mạng cục bộ để kết nối điện thoại bên bé với điện thoại của bố mẹ."
+  },
+  "monitor_active": "Đang theo dõi",
+  "monitor_closed": "Theo dõi bị gián đoạn",
+  "monitor_closed_hint": "Ninnolo đã đóng. Chạm để mở lại."
+}

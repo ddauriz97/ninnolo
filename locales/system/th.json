@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "ใช้กล้องเพื่อให้พ่อแม่เห็นลูกและเพื่ออ่านคิวอาร์โค้ด",
+    "NSMicrophoneUsageDescription": "ใช้ไมโครโฟนเพื่อให้พ่อแม่ได้ยินเสียงในห้องลูก",
+    "NSLocalNetworkUsageDescription": "Ninnolo ใช้เครือข่ายในพื้นที่เพื่อเชื่อมต่อโทรศัพท์ฝั่งลูกกับโทรศัพท์ฝั่งพ่อแม่"
+  },
+  "monitor_active": "เบบี้มอนิเตอร์ทำงานอยู่",
+  "monitor_closed": "เบบี้มอนิเตอร์หยุดชะงัก",
+  "monitor_closed_hint": "Ninnolo ปิดไปแล้ว แตะเพื่อเปิดอีกครั้ง"
+}

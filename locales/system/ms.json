@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Kamera digunakan untuk memaparkan bayi kepada ibu bapa dan untuk membaca kod QR.",
+    "NSMicrophoneUsageDescription": "Mikrofon digunakan supaya ibu bapa dapat mendengar bilik bayi.",
+    "NSLocalNetworkUsageDescription": "Ninnolo menggunakan rangkaian setempat untuk menyambungkan telefon bayi dengan telefon ibu bapa."
+  },
+  "monitor_active": "Monitor aktif",
+  "monitor_closed": "Monitor terhenti",
+  "monitor_closed_hint": "Ninnolo telah ditutup. Ketik untuk membukanya semula."
+}

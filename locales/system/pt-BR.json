@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "A câmera é usada para mostrar o bebê aos pais e para ler o código QR.",
+    "NSMicrophoneUsageDescription": "O microfone é usado para que os pais possam ouvir o quarto do bebê.",
+    "NSLocalNetworkUsageDescription": "O Ninnolo usa a rede local para conectar o celular do bebê ao celular dos pais."
+  },
+  "monitor_active": "Monitoramento ativo",
+  "monitor_closed": "Monitoramento interrompido",
+  "monitor_closed_hint": "O Ninnolo foi fechado. Toque para abrir de novo."
+}

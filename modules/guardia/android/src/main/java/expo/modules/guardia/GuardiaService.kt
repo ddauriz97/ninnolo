@@ -139,10 +139,10 @@ class GuardiaService : Service() {
     private fun createChannels(context: Context) {
       if (Build.VERSION.SDK_INT < 26) return
       notifications(context).createNotificationChannel(
-        NotificationChannel(CHANNEL_ACTIVE, "Monitor attivo", NotificationManager.IMPORTANCE_LOW)
+        NotificationChannel(CHANNEL_ACTIVE, context.getString(R.string.monitor_active), NotificationManager.IMPORTANCE_LOW)
       )
       notifications(context).createNotificationChannel(
-        NotificationChannel(CHANNEL_CLOSED, "Monitor interrotto", NotificationManager.IMPORTANCE_HIGH)
+        NotificationChannel(CHANNEL_CLOSED, context.getString(R.string.monitor_closed), NotificationManager.IMPORTANCE_HIGH)
           .apply {
             enableVibration(true)
             setSound(
@@ -159,8 +159,8 @@ class GuardiaService : Service() {
         ID_CLOSED,
         NotificationCompat.Builder(context, CHANNEL_CLOSED)
           .setSmallIcon(context.applicationInfo.icon)
-          .setContentTitle("Monitor interrotto")
-          .setContentText("Ninnolo si è chiusa. Tocca per riaprirla.")
+          .setContentTitle(context.getString(R.string.monitor_closed))
+          .setContentText(context.getString(R.string.monitor_closed_hint))
           .setContentIntent(openApp(context))
           .setPriority(NotificationCompat.PRIORITY_MAX)
           .setCategory(Notification.CATEGORY_ALARM)

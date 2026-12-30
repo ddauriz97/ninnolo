@@ -4,14 +4,18 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Brightness from 'expo-brightness';
 import { RTCView } from 'react-native-webrtc';
 import { LevelFeed } from '../feed';
+import { digitsLtr, t } from '../i18n';
 import { setSetting, useSettings } from '../settings';
 import { BabyControls, BabyView, startBaby } from '../babyMonitor';
 import { Button, Choice, Notice, Screen, T } from './kit';
 import { LiveWave } from './LiveWave';
 import { QrCode } from './QrCode';
-import { RECORD_HINT, RECORD_OPTIONS } from './SettingsScreen';
+import { recordHint, recordOptions } from './SettingsScreen';
 import { ZoomChoice } from './ZoomChoice';
 import { useBack } from './useBack';
+
+/** Con il video lo schermo deve restare acceso: dopo tanto così senza tocchi diventa nero. */
+const DARK_AFTER_MS = 30000;
 
 function Awake() {
   useKeepAwake();
@@ -37,9 +41,12 @@ function Dark({ onWake }: { onWake: () => void }) {
       .then(() => gone && restore())
       .catch(() => {});
     const timer = setTimeout(() => setHint(false), 5000);
+    // Fuori dall'app la luminosità deve tornare normale: su iPhone resterebbe a zero.
+    const sub = AppState.addEventListener('change', (s) => s !== 'active' && onWake());
     return () => {
       gone = true;
       clearTimeout(timer);
+      sub.remove();
       restore();
     };
   }, []);
@@ -47,11 +54,11 @@ function Dark({ onWake }: { onWake: () => void }) {
     <Screen fixed black>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Riaccendi lo schermo"
+        accessibilityLabel={t('wakeScreen')}
         onPress={onWake}
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
       >
-        {hint && <T v="soft">Il monitor continua. Tocca per riaccendere.</T>}
+        {hint && <T v="soft">{t('darkHint')}</T>}
       </Pressable>
     </Screen>
   );
@@ -63,8 +70,10 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
   const { video } = useSettings();
   const feed = useMemo(() => new LevelFeed(), []);
   const [darkened, setDarkened] = useState(false);
+  const [touches, setTouches] = useState(0);
+  const [asking, setAsking] = useState(false);
   const controls = useRef<BabyControls | null>(null);
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
 
   useEffect(() => {
     let gone = false;
@@ -77,8 +86,8 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
         if (gone) return;
         setError(
           /permission|denied|NotAllowed|Security/i.test(`${e?.name} ${e?.message ?? e}`)
-            ? 'Serve il permesso per il microfono. Attivalo nelle impostazioni del telefono, poi riprova.'
-            : `Non riesco ad avviare il monitor (${e?.message ?? e}). Chiudi le app che usano il microfono e riprova.`,
+            ? t('needMic')
+            : t('startError', { error: String(e?.message ?? e) }),
         );
       });
     return () => {
@@ -91,9 +100,11 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
   const connected = view?.listeners.filter((l) => l.connected) ?? [];
   const confirmExit = () => {
     if (error || connected.length === 0) return onExit();
-    Alert.alert('Fermare il monitor?', 'Sul telefono del genitore suonerà l’allarme.', [
-      { text: 'Continua ad ascoltare', style: 'cancel' },
-      { text: 'Ferma', style: 'destructive', onPress: onExit },
+    // Con la domanda aperta lo schermo non si oscura: un tocco alla cieca potrebbe fermare tutto.
+    setAsking(true);
+    Alert.alert(t('askStopMonitor'), t('askStopMonitorHint'), [
+      { text: t('keepListening'), style: 'cancel', onPress: () => setAsking(false) },
+      { text: t('stop'), style: 'destructive', onPress: onExit },
     ]);
   };
   useEffect(() => {
@@ -102,14 +113,22 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
   }, [video, !!view]);
   useBack(() => (darkened ? setDarkened(false) : confirmExit()));
 
+  const heard = connected.length > 0;
+  const dims = heard && video && !darkened && !asking;
+  useEffect(() => {
+    if (!dims) return;
+    const timer = setTimeout(() => setDarkened(true), DARK_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [dims, touches]);
+
   if (error) {
     return (
       <Screen>
-        <T v="title">Il monitor non parte</T>
+        <T v="title">{t('cannotStart')}</T>
         <T>{error}</T>
         <View style={{ marginTop: 'auto', gap: 12 }}>
-          <Button label="Apri impostazioni" onPress={() => Linking.openSettings()} />
-          <Button label="Indietro" plain onPress={onExit} />
+          <Button label={t('openSettings')} onPress={() => Linking.openSettings()} />
+          <Button label={t('back')} plain onPress={onExit} />
         </View>
       </Screen>
     );
@@ -117,26 +136,21 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
 
   if (darkened) return <Dark onWake={() => setDarkened(false)} />;
 
-  const heard = connected.length > 0;
   const camera = view?.camera;
   return (
-    <Screen>
+    <Screen onTouch={() => setTouches((n) => n + 1)}>
       {/* Finché nessuno ascolta lo schermo resta acceso, per mostrare il QR. */}
       {(!heard || video) && <Awake />}
       <View style={{ gap: 8 }}>
         <T v="title">
           {!heard
-            ? 'Inquadra con l’altro telefono'
+            ? t('scanMe')
             : connected.length === 1
-              ? 'Qualcuno ascolta'
-              : `Ascoltano in ${connected.length}`}
+              ? t('oneListening')
+              : t('manyListening', { count: connected.length })}
         </T>
         {heard && (
-          <T>
-            {video
-              ? 'Metti il telefono in carica e oscura lo schermo. Se lo blocchi si ferma il video, l’audio no.'
-              : 'Ora puoi bloccare lo schermo. Lascia l’app aperta e, se puoi, il telefono in carica.'}
-          </T>
+          <T>{video ? t('babyVideoHint') : t('babyAudioHint')}</T>
         )}
       </View>
 
@@ -146,9 +160,9 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
             <RTCView streamURL={camera.url} objectFit="contain" mirror={camera.front} style={{ flex: 1 }} />
           </View>
           <ZoomChoice value={view?.zoom ?? 1} onChange={(z) => controls.current?.setZoom(z)} />
-          <Button label="Oscura lo schermo" onPress={() => setDarkened(true)} />
+          <Button label={t('darken')} onPress={() => setDarkened(true)} />
           <Button
-            label={camera.front ? 'Usa la fotocamera dietro' : 'Usa la fotocamera davanti'}
+            label={camera.front ? t('useBackCamera') : t('useFrontCamera')}
             plain
             onPress={() => controls.current?.flip()}
           />
@@ -156,62 +170,72 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
       )}
       {video && camera?.state === 'denied' && (
         <View style={{ gap: 12 }}>
-          <Notice>Per il video serve il permesso della fotocamera. L’audio funziona comunque.</Notice>
-          <Button label="Apri impostazioni" plain onPress={() => Linking.openSettings()} />
+          <Notice>{t('cameraDenied')}</Notice>
+          <Button label={t('openSettings')} plain onPress={() => Linking.openSettings()} />
         </View>
       )}
       {video && camera?.state === 'error' && (
-        <Notice>La fotocamera non parte. Chiudi le altre app che la usano. L’audio funziona comunque.</Notice>
+        <Notice>{t('cameraError')}</Notice>
       )}
       {heard && !video && <LiveWave feed={feed} />}
       {view?.record === 'space' && (
-        <Notice>Memoria quasi piena: la registrazione è ferma. L’ascolto continua.</Notice>
+        <Notice>{t('storageFull')}</Notice>
       )}
       {view && !view.micOk && (
-        <Notice>Il microfono non risponde. Chiudi le chiamate e le altre app che lo usano.</Notice>
+        <Notice>{t('micBusy')}</Notice>
       )}
 
       {view?.code ? (
         <View style={{ alignItems: heard ? 'flex-start' : 'center', gap: 12 }}>
-          {heard && <T v="heading">Aggiungi un altro telefono</T>}
-          <QrCode value={view.code} size={Math.min(width - 48, heard ? 200 : 360)} />
+          {heard && <T v="heading">{t('addPhone')}</T>}
+          {/* Su uno schermo basso il QR si stringe: le cifre sotto devono restare in vista. */}
+          <QrCode value={view.code} size={heard ? 200 : Math.min(width - 48, 360, Math.max(240, height * 0.33))} />
+          {view.digits && (
+            <View
+              accessible
+              accessibilityLabel={t('codeSpoken', { code: digitsLtr(view.digits.split('').join(' ')) })}
+              style={{ gap: 4 }}
+            >
+              <T v="soft" style={!heard && { textAlign: 'center' }}>
+                {t('noCamera')}
+              </T>
+              <T v="title" style={[{ fontVariant: ['tabular-nums'], letterSpacing: 1 }, !heard && { textAlign: 'center' }]}>
+                {digitsLtr(`${view.digits.slice(0, 4)} ${view.digits.slice(4)}`)}
+              </T>
+            </View>
+          )}
         </View>
       ) : (
         view && (
-          <Notice>
-            Questo telefono non è su una Wi-Fi. Collegalo, oppure attiva l’hotspot su uno dei due telefoni e collega
-            l’altro.
-          </Notice>
+          <Notice>{t('noWifi')}</Notice>
         )
       )}
 
       <Choice
-        label="Trasmetti"
+        label={t('transmit')}
         value={video ? 'video' : 'audio'}
         onChange={(v) => setSetting('video', v === 'video')}
         options={[
-          { value: 'video', label: 'Video e audio' },
-          { value: 'audio', label: 'Solo audio' },
+          { value: 'video', label: t('transmitVideo') },
+          { value: 'audio', label: t('transmitAudio') },
         ]}
       />
       {view?.record === 'unable' && (
-        <T v="soft">Per ora la registrazione funziona solo se questo telefono è Android.</T>
+        <T v="soft">{t('cannotRecord').replace('iPhone', Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone')}</T>
       )}
       {view && view.record !== 'space' && view.record !== 'unable' && (
         <Choice
-          label="Registra"
-          hint={RECORD_HINT[view.record]}
+          label={t('record')}
+          hint={recordHint(view.record)}
           value={view.record}
           onChange={(m) => controls.current?.setRecord(m)}
-          options={RECORD_OPTIONS}
+          options={recordOptions()}
         />
       )}
 
       <View style={{ marginTop: 'auto', gap: 20 }}>
-        <T v="soft">
-          Attiva Non disturbare: una telefonata ferma il microfono e fa suonare l’allarme del genitore.
-        </T>
-        <Button label="Ferma" plain onPress={confirmExit} />
+        <T v="soft">{t('doNotDisturb')}</T>
+        <Button label={t('stop')} plain onPress={confirmExit} />
       </View>
     </Screen>
   );

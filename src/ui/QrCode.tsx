@@ -1,6 +1,7 @@
 import { memo } from 'react';
-import { View } from 'react-native';
+import { PixelRatio, View } from 'react-native';
 import qrcode from 'qrcode-generator';
+import { t } from '../i18n';
 
 /** Disegna il QR con rettangoli, unendo i moduli neri vicini. */
 export const QrCode = memo(function QrCode({ value, size }: { value: string; size: number }) {
@@ -8,7 +9,9 @@ export const QrCode = memo(function QrCode({ value, size }: { value: string; siz
   qr.addData(value);
   qr.make();
   const n = qr.getModuleCount();
-  const cell = Math.floor(size / (n + 8));
+  // Pixel interi: con le frazioni restano righe bianche tra i moduli e qualche lettore non lo legge.
+  const px = PixelRatio.get();
+  const cell = Math.floor((size * px) / (n + 8)) / px;
   const bars = [];
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
@@ -34,8 +37,9 @@ export const QrCode = memo(function QrCode({ value, size }: { value: string; siz
   return (
     <View
       accessible
-      accessibilityLabel="Codice QR per collegare il telefono del genitore"
-      style={{ width: side, height: side, backgroundColor: '#fff', borderRadius: 8 }}
+      accessibilityLabel={t('qrLabel')}
+      // Sempre da sinistra: in arabo o ebraico il codice verrebbe disegnato allo specchio.
+      style={{ direction: 'ltr', width: side, height: side, backgroundColor: '#fff', borderRadius: 8 }}
     >
       {bars}
     </View>

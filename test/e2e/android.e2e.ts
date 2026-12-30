@@ -77,6 +77,8 @@ beforeAll(() => {
   adb('root');
   execSync('sleep 3; adb wait-for-device');
   for (const p of ['CAMERA', 'RECORD_AUDIO', 'POST_NOTIFICATIONS']) sh(`pm grant ${APP} android.permission.${p}`);
+  // Le prove cercano i pulsanti per nome: l'app segue la lingua del telefono, che qui è l'inglese.
+  sh(`cmd locale set-app-locales ${APP} --user 0 --locales it-IT`);
   // Le macchine di prova sono lente: niente finestre "non risponde" di altre app.
   sh('settings put global hide_error_dialogs 1; am force-stop com.google.android.apps.nexuslauncher');
   adb('forward', 'tcp:47650', 'tcp:47650');
@@ -87,7 +89,7 @@ afterAll(() => {
 });
 
 it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () => {
-  sh(`monkey -p ${APP} 1`);
+  sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
   await until(() => !!find('Con il bimbo'), 90000, 'apertura');
   shot('home');
   await tap('Con il bimbo');
@@ -143,7 +145,7 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   await sleep(2000);
   // Un rumore vero nel microfono virtuale non si può fare: si riapre e si guarda l'elenco.
   sh(`am force-stop ${APP}`);
-  sh(`monkey -p ${APP} 1`);
+  sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
   for (let i = 0; i < 3; i++) {
     await tap('Impostazioni');
     await sleep(600);
@@ -208,7 +210,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
   const h = setInterval(() => b.tick(), 500);
   try {
     sh(`am force-stop ${APP}`);
-    sh(`monkey -p ${APP} 1`);
+    sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
     await tap('PROVA');
     await until(() => b.listeners.some((l) => l.connected), 40000, 'app collegata');
     await sleep(8000);

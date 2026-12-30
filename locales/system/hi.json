@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "कैमरे का इस्तेमाल माता-पिता को बच्चा दिखाने और QR कोड पढ़ने के लिए होता है।",
+    "NSMicrophoneUsageDescription": "माइक्रोफ़ोन का इस्तेमाल इसलिए होता है ताकि माता-पिता बच्चे के कमरे की आवाज़ सुन सकें।",
+    "NSLocalNetworkUsageDescription": "Ninnolo बच्चे के फ़ोन को माता-पिता के फ़ोन से कनेक्ट करने के लिए स्थानीय नेटवर्क का इस्तेमाल करता है।"
+  },
+  "monitor_active": "निगरानी चालू है",
+  "monitor_closed": "निगरानी रुक गई",
+  "monitor_closed_hint": "Ninnolo बंद हो गया है। फिर से खोलने के लिए टैप करें।"
+}

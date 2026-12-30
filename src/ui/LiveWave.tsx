@@ -9,7 +9,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { toDb } from '../core/noise';
 import { LevelFeed } from '../feed';
-import { useTheme } from './kit';
+import { t as text } from '../i18n';
+import { forward, useTheme } from './kit';
 
 const STEP = 7;
 /** Quattro barre al secondo. */
@@ -63,11 +64,12 @@ export function LiveWave({ feed, threshold }: { feed: LevelFeed; threshold?: num
     [feed, width],
   );
 
-  const moving = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value }] }));
+  const way = forward();
+  const moving = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value * way }] }));
   return (
     <View
       accessible
-      accessibilityLabel="Suoni degli ultimi secondi"
+      accessibilityLabel={text('wave')}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height: 120, overflow: 'hidden' }}
     >

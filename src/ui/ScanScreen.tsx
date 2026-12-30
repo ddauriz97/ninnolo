@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Linking, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { decodePairing } from '../core/protocol';
+import { t } from '../i18n';
+import { TypeCode } from './TypeCode';
 import { Button, Notice, Screen, T } from './kit';
 
 export function ScanScreen({ onCode, onExit }: { onCode: (c: string) => void; onExit: () => void }) {
   const [permission, request] = useCameraPermissions();
   const [wrong, setWrong] = useState(false);
+  const [typing, setTyping] = useState(false);
   const done = useRef(false);
 
   useEffect(() => {
@@ -14,23 +17,27 @@ export function ScanScreen({ onCode, onExit }: { onCode: (c: string) => void; on
   }, [permission?.granted]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onExit();
+      if (typing) setTyping(false);
+      else onExit();
       return true;
     });
     return () => sub.remove();
-  }, [onExit]);
+  }, [onExit, typing]);
+
+  if (typing) return <TypeCode onCode={onCode} onExit={() => setTyping(false)} />;
 
   if (permission && !permission.granted) {
     return (
       <Screen>
-        <T v="title">Serve la fotocamera</T>
-        <T>Solo per leggere il codice sul telefono del bimbo.</T>
+        <T v="title">{t('needCamera')}</T>
+        <T>{t('needCameraHint')}</T>
         <View style={{ marginTop: 'auto', gap: 12 }}>
           <Button
-            label={permission.canAskAgain ? 'Consenti la fotocamera' : 'Apri impostazioni'}
+            label={permission.canAskAgain ? t('allowCamera') : t('openSettings')}
             onPress={() => (permission.canAskAgain ? request() : Linking.openSettings())}
           />
-          <Button label="Indietro" plain onPress={onExit} />
+          <Button label={t('typeCode')} plain onPress={() => setTyping(true)} />
+          <Button label={t('back')} plain onPress={onExit} />
         </View>
       </Screen>
     );
@@ -39,7 +46,7 @@ export function ScanScreen({ onCode, onExit }: { onCode: (c: string) => void; on
   return (
     <Screen fixed>
       <View style={{ flex: 1, padding: 24, gap: 24 }}>
-        <T v="title">Inquadra il codice sul telefono del bimbo</T>
+        <T v="title">{t('scanTitle')}</T>
         <View style={{ flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' }}>
           {permission?.granted && (
             <CameraView
@@ -55,8 +62,11 @@ export function ScanScreen({ onCode, onExit }: { onCode: (c: string) => void; on
             />
           )}
         </View>
-        {wrong && <Notice>Questo codice non è di Ninnolo.</Notice>}
-        <Button label="Indietro" plain onPress={onExit} />
+        {wrong && <Notice>{t('notNinnolo')}</Notice>}
+        <View style={{ gap: 12 }}>
+          <Button label={t('typeCode')} plain onPress={() => setTyping(true)} />
+          <Button label={t('back')} plain onPress={onExit} />
+        </View>
       </View>
     </Screen>
   );

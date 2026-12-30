@@ -193,8 +193,8 @@ final class Watchdog {
   private func postponeClosedWarning() {
     guard parent else { return }
     let content = UNMutableNotificationContent()
-    content.title = "Monitor interrotto"
-    content.body = "Ninnolo si è chiusa. Tocca per riaprirla."
+    content.title = translated("monitor_closed", "Monitor interrupted")
+    content.body = translated("monitor_closed_hint", "Ninnolo has closed. Tap to reopen it.")
     content.sound = .default
     content.interruptionLevel = .timeSensitive
     UNUserNotificationCenter.current().add(
@@ -202,6 +202,11 @@ final class Watchdog {
         identifier: Watchdog.closedId,
         content: content,
         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)))
+  }
+
+  /// Le traduzioni sono in locales/system: Expo le mette accanto a quelle dei permessi.
+  private func translated(_ key: String, _ english: String) -> String {
+    Bundle.main.localizedString(forKey: key, value: english, table: "InfoPlist")
   }
 
   private func cancelClosedWarning() {

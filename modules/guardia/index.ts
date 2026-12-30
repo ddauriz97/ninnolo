@@ -29,6 +29,8 @@ declare class Guardia extends NativeModule<Events> {
   testAlarm(): void;
   buzz(): void;
   getAddresses(): string[];
+  /** Quali di questi indirizzi rispondono sulla porta indicata. */
+  findOpen(hosts: string[], port: number, timeoutMs: number): Promise<string[]>;
   getBattery(): { level: number; charging: boolean };
   getVolume(): number;
 
@@ -44,6 +46,8 @@ declare class Guardia extends NativeModule<Events> {
   /** Picchi del microfono, uno ogni quarto di secondo, dall'ultima chiamata. */
   takeLevels(): number[];
   freeSpace(): number;
+  /** Esclude una cartella dal backup di iCloud. Su Android il backup è già spento in app.json. */
+  keepOutOfBackup(path: string): void;
   readChunk(path: string, offset: number, length: number): string | null;
   writeChunk(path: string, offset: number, data: string): void;
 }

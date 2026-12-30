@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Kamera, bebeği ebeveyne göstermek ve QR kodu okumak için kullanılır.",
+    "NSMicrophoneUsageDescription": "Mikrofon, ebeveynin bebeğin odasını duyabilmesi için kullanılır.",
+    "NSLocalNetworkUsageDescription": "Ninnolo, bebeğin telefonunu ebeveynin telefonuna bağlamak için yerel ağı kullanır."
+  },
+  "monitor_active": "Dinleme açık",
+  "monitor_closed": "Dinleme kesildi",
+  "monitor_closed_hint": "Ninnolo kapandı. Yeniden açmak için dokunun."
+}

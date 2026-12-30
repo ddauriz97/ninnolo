@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "相机用于让家长看到宝宝，以及读取二维码。",
+    "NSMicrophoneUsageDescription": "麦克风用于让家长听到宝宝房间的声音。",
+    "NSLocalNetworkUsageDescription": "Ninnolo 使用本地网络连接宝宝端手机和家长端手机。"
+  },
+  "monitor_active": "监护进行中",
+  "monitor_closed": "监护已中断",
+  "monitor_closed_hint": "Ninnolo 已关闭。轻点即可重新打开。"
+}

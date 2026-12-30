@@ -72,6 +72,7 @@ class GuardiaModule : Module() {
     Function("setZoom") { factor: Double -> Studio.zoom = factor.toFloat().coerceIn(1f, 4f) }
     Function("takeLevels") { Studio.takeLevels() }
     Function("freeSpace") { context.filesDir.usableSpace.toDouble() }
+    Function("keepOutOfBackup") { _: String -> }
 
     Function("readChunk") { path: String, offset: Double, length: Int ->
       try {
@@ -94,6 +95,10 @@ class GuardiaModule : Module() {
     }
     Function("buzz") { Watchdog.buzz(context) }
     Function("getAddresses") { addresses() }
+
+    AsyncFunction("findOpen") { hosts: List<String>, port: Int, timeoutMs: Int ->
+      Finder.find(context, hosts, port, timeoutMs)
+    }
 
     Function("getBattery") {
       val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

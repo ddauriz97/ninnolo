@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "دوربین برای نشان دادن کودک به والدین و خواندن کد QR استفاده می‌شود.",
+    "NSMicrophoneUsageDescription": "میکروفون برای این استفاده می‌شود که والدین صدای اتاق کودک را بشنوند.",
+    "NSLocalNetworkUsageDescription": "برنامهٔ Ninnolo از شبکهٔ محلی برای وصل کردن گوشی کودک به گوشی والدین استفاده می‌کند."
+  },
+  "monitor_active": "نظارت فعال است",
+  "monitor_closed": "نظارت قطع شد",
+  "monitor_closed_hint": "برنامهٔ Ninnolo بسته شده است. برای باز کردن دوباره ضربه بزنید."
+}
