@@ -16,6 +16,51 @@ index d3bfe07..b19f446 100644
                             .setAudioDeviceModule(adm)
                             .setVideoEncoderFactory(encoderFactory)
                             .setVideoDecoderFactory(decoderFactory)
+diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/videoEffects/VideoEffectProcessor.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/videoEffects/VideoEffectProcessor.java
+index 636fd09..389c0f1 100644
+--- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/videoEffects/VideoEffectProcessor.java
++++ b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/videoEffects/VideoEffectProcessor.java
+@@ -37,6 +37,40 @@ public class VideoEffectProcessor implements VideoProcessor {
+         mSink = sink;
+     }
+ 
++    /**
++     * Ninnolo: WebRTC shrinks frames for the network before calling the processors. Here they get
++     * the full frame first, so recording and zoom keep their quality on a weak network.
++     */
++    @Override
++    public void onFrameCaptured(VideoFrame frame, FrameAdaptationParameters parameters) {
++        frame.retain();
++        VideoFrame output = frame;
++        for (VideoFrameProcessor processor : this.videoFrameProcessors) {
++            VideoFrame input = output;
++            output = processor.process(input, textureHelper);
++            input.release();
++        }
++        VideoSink sink = mSink;
++        if (parameters.drop || sink == null) {
++            output.release();
++            return;
++        }
++        VideoFrame.Buffer buffer = output.getBuffer();
++        float kx = (float) buffer.getWidth() / frame.getBuffer().getWidth();
++        float ky = (float) buffer.getHeight() / frame.getBuffer().getHeight();
++        int cropX = Math.round(parameters.cropX * kx);
++        int cropY = Math.round(parameters.cropY * ky);
++        int cropWidth = Math.min(buffer.getWidth() - cropX, Math.round(parameters.cropWidth * kx));
++        int cropHeight = Math.min(buffer.getHeight() - cropY, Math.round(parameters.cropHeight * ky));
++        boolean shrink = parameters.scaleWidth < cropWidth && parameters.scaleHeight < cropHeight;
++        VideoFrame.Buffer adapted = buffer.cropAndScale(cropX, cropY, cropWidth, cropHeight,
++                shrink ? parameters.scaleWidth : cropWidth, shrink ? parameters.scaleHeight : cropHeight);
++        VideoFrame result = new VideoFrame(adapted, output.getRotation(), parameters.timestampNs);
++        sink.onFrame(result);
++        result.release();
++        output.release();
++    }
++
+     /**
+      * Called just after the frame is captured.
+      * Will process the VideoFrame with the help of VideoFrameProcessor and send the processed
 diff --git a/node_modules/react-native-webrtc/src/index.ts b/node_modules/react-native-webrtc/src/index.ts
 index e08cfb6..eda35ce 100644
 --- a/node_modules/react-native-webrtc/src/index.ts

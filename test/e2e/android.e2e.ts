@@ -122,6 +122,7 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     await sleep(9000);
     expect(p.video).toBe('live');
     // Cambiando modalità il file continuo si chiude ed entra nell'elenco.
+    expect(p.log.data!.segments).toEqual([]);
     p.command({ t: 'rec', v: 'clip' });
     await until(() => (p.log.data?.segments.length ?? 0) > 0, 15000, 'filmato in elenco');
     const s = p.log.data!.segments[0]!;
@@ -130,7 +131,7 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     expect(await p.downloads.get(s, true)).toBe(true);
     fs.writeFileSync('/tmp/scaricato.mp4', got.get(s.id)!);
     const info = probe('/tmp/scaricato.mp4');
-    console.log(info.streams.map((x: any) => [x.codec_name, x.width, x.height, x.duration, x.nb_read_frames]), info.format.duration);
+    console.log(info.streams.map((x: any) => [x.codec_name, x.width, x.height, x.duration, x.nb_read_frames, x.r_frame_rate]), info.format.duration);
     expect(info.streams.map((x: any) => x.codec_name).sort()).toEqual(['aac', 'h264']);
     expect(Number(info.format.duration)).toBeGreaterThan(9);
     execSync('ffmpeg -v error -y -ss 5 -i /tmp/scaricato.mp4 -frames:v 1 /tmp/f.png && convert /tmp/f.png -resize 300x -quality 55 /tmp/f.jpg');
