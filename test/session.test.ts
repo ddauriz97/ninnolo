@@ -168,3 +168,63 @@ it('fermato sul telefono del bimbo: stato chiaro e niente battito', async () => 
   b.s.stop();
   await until(() => !p.s.healthy(), 5000, 'fermato');
 }, 30000);
+
+function fakeCamera() {
+  const src = new W.nonstandard.RTCVideoSource();
+  const track = src.createTrack();
+  const data = new Uint8ClampedArray((320 * 240 * 3) / 2).fill(120);
+  const cam = { on: true, track };
+  const h = setInterval(() => {
+    data[Math.floor(Math.random() * 7000)] = 255;
+    if (cam.on) src.onFrame({ width: 320, height: 240, data });
+  }, 66);
+  cleanup.push(() => clearInterval(h), () => track.stop());
+  return cam;
+}
+
+it('video: parte solo se guardi, si ferma, si riaccende, e l’audio non ne risente', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  await until(() => p.s.state === 'live', 8000, 'live');
+  const cam = fakeCamera();
+  await b.s.setCamera(cam.track);
+  await sleep(2000);
+  expect(p.s.video).toBe('off');
+  p.s.setWatching(true);
+  await until(() => p.s.video === 'live', 10000, 'video in diretta');
+  expect(p.s.videoTrack.kind).toBe('video');
+
+  cam.on = false;
+  await until(() => p.s.video === 'frozen', 8000, 'fermo riconosciuto');
+  expect(p.s.state).toBe('live');
+  cam.on = true;
+  await until(() => p.s.video === 'live', 10000, 'riparte');
+
+  p.s.setWatching(false);
+  await sleep(1500);
+  const before = (p.s as any).link.frames;
+  await sleep(2000);
+  expect((p.s as any).link.frames - before).toBeLessThan(3);
+
+  p.s.setWatching(true);
+  await until(() => p.s.video === 'live', 10000, 'riparte di nuovo');
+  await b.s.setCamera(null, true);
+  await until(() => p.s.video === 'paused', 4000, 'in pausa');
+  await b.s.setCamera(null);
+  await until(() => p.s.video === 'off', 4000, 'spento dal bimbo');
+  expect(p.s.healthy()).toBe(true);
+  expect(p.s.attempts).toBe(1);
+}, 60000);
+
+it('video: torna da solo dopo una riconnessione', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  await b.s.setCamera(fakeCamera().track);
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
+  p.s.setWatching(true);
+  await until(() => p.s.video === 'live', 15000, 'video');
+  (b.s as any).conns.forEach((c: any) => c.pc.close());
+  await until(() => p.s.video !== 'live', 8000, 'caduto');
+  await until(() => p.s.video === 'live', 25000, 'tornato');
+}, 60000);

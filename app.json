@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ninnolo",
     "slug": "ninnolo",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
@@ -27,7 +27,8 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.WRITE_SETTINGS"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -35,7 +36,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "La fotocamera serve solo per leggere il codice QR sul telefono del bimbo.",
+          "cameraPermission": "La fotocamera serve per mostrare al genitore il bimbo e per leggere il codice QR.",
           "microphonePermission": "Il microfono serve per far sentire al genitore la stanza del bimbo.",
           "recordAudioAndroid": true
         }

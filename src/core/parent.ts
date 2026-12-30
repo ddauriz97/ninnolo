@@ -5,14 +5,17 @@
  * microfono del bimbo vivo. Solo allora l'app "dà il battito" all'allarme nativo, che
  * suona da solo se il battito manca. Qualunque guasto porta quindi all'allarme.
  */
-import { Heartbeat, IceQueue, Rtc, findStat, on, parseHeartbeat } from './rtc';
+import { Heartbeat, IceQueue, Rtc, on, parseHeartbeat, readStats } from './rtc';
 import { Message, Pairing, SecureLine, SocketLike, randomId } from './protocol';
 
 const NEGOTIATE_MS = 8000;
 const STALE_MS = 2500;
 const REJOIN_MS = 4000;
+const FROZEN_MS = 4000;
 
 export type ParentState = 'connecting' | 'live' | 'lost' | 'micDead' | 'stopped' | 'full';
+
+export type VideoState = 'off' | 'paused' | 'waiting' | 'live' | 'frozen';
 
 export interface ParentDeps {
   rtc: Rtc;
@@ -35,6 +38,9 @@ interface Link {
   lastHb: number;
   lastPacket: number;
   packets: number;
+  dc: any;
+  frames: number;
+  lastFrame: number;
   healthyAt: number;
   bye: boolean;
   full: boolean;
@@ -45,6 +51,9 @@ export class ParentSession {
   attempts = 0;
   everLive = false;
   private link: Link | null = null;
+  /** Traccia video remota: esiste sempre, ma mostra immagini solo se video è 'live'. */
+  videoTrack: any = null;
+  private watching = false;
   private track: any = null;
   private muted = false;
   private stopped = false;
@@ -71,6 +80,34 @@ export class ParentSession {
       this.fresh(l.lastPacket) &&
       this.heartbeat?.mic !== 'dead'
     );
+  }
+
+  /**
+   * 'frozen' serve a non mostrare mai un'immagine ferma come se fosse in diretta.
+   * Il video non decide l'allarme: quello dipende solo dall'audio.
+   */
+  get video(): VideoState {
+    const l = this.link;
+    const camera = this.heartbeat?.video ?? 'off';
+    if (!l || camera === 'off' || !this.healthy()) return 'off';
+    if (camera === 'paused') return 'paused';
+    if (!this.watching) return 'off';
+    if (!l.lastFrame) return 'waiting';
+    return this.d.now() - l.lastFrame < FROZEN_MS ? 'live' : 'frozen';
+  }
+
+  setWatching(on: boolean) {
+    if (on === this.watching) return;
+    this.watching = on;
+    if (this.link) this.link.lastFrame = 0;
+    this.sendWatching();
+  }
+
+  private sendWatching() {
+    try {
+      const dc = this.link?.dc;
+      if (dc?.readyState === 'open') dc.send(`{"t":"watch","on":${this.watching}}`);
+    } catch {}
   }
 
   setMuted(muted: boolean) {
@@ -121,6 +158,9 @@ export class ParentSession {
       lastHb: 0,
       lastPacket: 0,
       packets: 0,
+      dc: null,
+      frames: 0,
+      lastFrame: 0,
       healthyAt: 0,
       bye: false,
       full: false,
@@ -153,6 +193,7 @@ export class ParentSession {
     if (!l) return;
     this.link = null;
     this.track = null;
+    this.videoTrack = null;
     l.lines.forEach((x) => x.close());
     try {
       l.pc?.close();
@@ -196,11 +237,18 @@ export class ParentSession {
     });
     on(pc, 'track', (e) => {
       if (l !== this.link) return;
+      if (e.track.kind === 'video') {
+        this.videoTrack = e.track;
+        return;
+      }
       this.track = e.track;
       e.track.enabled = !this.muted;
     });
     on(pc, 'datachannel', (e) => {
       l.dcOpen = true;
+      l.dc = e.channel;
+      on(e.channel, 'open', () => this.sendWatching());
+      this.sendWatching();
       on(e.channel, 'message', (ev) => this.onData(l, ev.data));
       on(e.channel, 'close', () => (l.dcOpen = false));
     });
@@ -225,9 +273,14 @@ export class ParentSession {
     const l = this.link;
     if (!l?.pc || this.polling) return;
     this.polling = true;
-    findStat(l.pc, (r) => r.type === 'inbound-rtp' && (r.kind ?? r.mediaType) === 'audio')
-      .then((s) => {
-        const n = Number(s?.packetsReceived ?? 0);
+    readStats(l.pc)
+      .then((stat) => {
+        const frames = Number(stat('inbound-rtp', 'video')?.framesReceived ?? 0);
+        if (frames > l.frames) {
+          l.frames = frames;
+          l.lastFrame = this.d.now();
+        }
+        const n = Number(stat('inbound-rtp', 'audio')?.packetsReceived ?? 0);
         if (n > l.packets) {
           l.packets = n;
           l.lastPacket = this.d.now();

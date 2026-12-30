@@ -4,7 +4,7 @@
  * Niente setTimeout: a schermo spento Android ferma i timer JavaScript. Il tempo arriva
  * da tick(), chiamato due volte al secondo dal codice nativo.
  */
-import { Heartbeat, IceQueue, Rtc, findStat, on } from './rtc';
+import { Heartbeat, IceQueue, Rtc, on, readStats } from './rtc';
 import { Message, SecureLine, SocketLike, randomId } from './protocol';
 
 const MAX_LISTENERS = 4;
@@ -24,6 +24,10 @@ interface Conn {
   pc: any;
   dc: any;
   ice: IceQueue | null;
+  videoSender: any;
+  /** Il genitore sta guardando: a schermo spento il video non si manda. */
+  watching: boolean;
+  videoWork: Promise<void>;
   lastOk: number;
 }
 
@@ -43,6 +47,8 @@ export class BabySession {
   mic: Heartbeat['mic'] = 'ok';
   private conns = new Set<Conn>();
   private anchor: any[] = [];
+  private camera: any = null;
+  private cameraPaused = false;
   private stopped = false;
   private polling = false;
   private lastDuration = -1;
@@ -79,6 +85,21 @@ export class BabySession {
     toA.flush();
   }
 
+  /** Accende, cambia o spegne (null) il video, senza toccare l'audio. */
+  async setCamera(track: any | null, paused = false) {
+    this.camera = track;
+    this.cameraPaused = paused;
+    await Promise.all([...this.conns].map((c) => this.syncVideo(c)));
+  }
+
+  private syncVideo(c: Conn): Promise<void> {
+    // In fila: due cambi ravvicinati non devono arrivare in disordine.
+    c.videoWork = c.videoWork
+      .then(() => c.videoSender?.replaceTrack(c.watching ? this.camera : null))
+      .catch(() => {});
+    return c.videoWork;
+  }
+
   get listeners(): { id: string; name: string; connected: boolean }[] {
     return [...this.conns]
       .filter((c) => c.joined)
@@ -101,6 +122,9 @@ export class BabySession {
       pc: null,
       dc: null,
       ice: null,
+      videoSender: null,
+      watching: false,
+      videoWork: Promise.resolve(),
       lastOk: this.d.now(),
     };
     conn.line = new SecureLine(
@@ -151,10 +175,7 @@ export class BabySession {
   }
 
   private async measure(now: number) {
-    const s = await findStat(
-      this.anchor[0],
-      (r) => r.type === 'media-source' && (r.kind ?? 'audio') === 'audio',
-    );
+    const s = (await readStats(this.anchor[0]))('media-source', 'audio');
     if (!s) {
       if (now - this.lastGrowth > MIC_STALL_MS) this.mic = 'dead';
       return;
@@ -177,6 +198,7 @@ export class BabySession {
       mic: this.mic,
       battery: Math.round(b.level * 100) / 100,
       charging: b.charging,
+      video: this.camera ? 'on' : this.cameraPaused ? 'paused' : 'off',
     });
     for (const c of this.conns) {
       try {
@@ -222,7 +244,14 @@ export class BabySession {
       if (e.candidate) c.line.send({ t: 'ice', s: c.session, from: 'b', c: plain(e.candidate) });
     });
     c.dc = c.pc.createDataChannel('battito');
+    on(c.dc, 'message', (e) => {
+      if (e.data !== '{"t":"watch","on":true}' && e.data !== '{"t":"watch","on":false}') return;
+      c.watching = e.data.includes('true');
+      this.syncVideo(c);
+    });
     this.addMic(c.pc);
+    // Il canale video c'è sempre, vuoto: così si accende senza rifare il collegamento.
+    c.videoSender = c.pc.addTransceiver('video', { direction: 'sendonly' }).sender;
     const offer = await c.pc.createOffer();
     await c.pc.setLocalDescription(offer);
     c.line.send({ t: 'offer', s: c.session, n: c.nonce, sdp: offer.sdp });

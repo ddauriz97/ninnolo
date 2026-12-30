@@ -65,8 +65,8 @@ function Home({ go }: { go: (r: Route) => void }) {
         Dove sta questo telefono?
       </T>
       <View style={{ flexGrow: 1, gap: 12 }}>
-        <Place title="Con il bimbo" detail="Ascolta la stanza" onPress={() => go({ name: 'baby' })} />
-        <Place title="Con me" detail="Ti fa sentire il bimbo" onPress={() => go({ name: 'scan' })} />
+        <Place title="Con il bimbo" detail="Riprende e ascolta la stanza" onPress={() => go({ name: 'baby' })} />
+        <Place title="Con me" detail="Ti fa vedere e sentire il bimbo" onPress={() => go({ name: 'scan' })} />
       </View>
       <View style={{ gap: 12 }}>
         {last && <Button label="Riprendi l’ultimo ascolto" onPress={() => go({ name: 'parent', code: last })} />}

@@ -1,9 +1,9 @@
 # Ninnolo
 
-Baby monitor audio per Android e iPhone. Gratis, senza account, pubblicità o server: l'audio passa
-solo sulla rete locale, cifrato, da un telefono all'altro.
+Baby monitor audio e video per Android e iPhone. Gratis, senza account, pubblicità o server: audio e video
+passano solo sulla rete locale, cifrati, da un telefono all'altro.
 
-**Stato: fase 1, mai provata su telefoni veri.** Non usarla da sola finché non hai completato le
+**Stato: compila per Android e iPhone, mai provata su telefoni veri.** Non usarla da sola finché non hai completato le
 prove in fondo a questa pagina.
 
 ## Come si usa
@@ -12,7 +12,11 @@ prove in fondo a questa pagina.
    e collega l'altro.
 2. Nella stanza: **Con il bimbo**. Compare un codice QR.
 3. Sull'altro telefono: **Con me**, poi inquadra il codice.
-4. Quando leggi **In ascolto** puoi bloccare lo schermo di entrambi.
+4. Quando leggi **In ascolto** puoi bloccare il telefono del genitore. Quello del bimbo si può bloccare
+   solo con **Solo audio**; con il video usa **Oscura lo schermo**, perché Android e iOS spengono la
+   fotocamera a schermo bloccato.
+
+Al buio completo il video non mostra nulla: i telefoni non hanno la visione notturna. Serve una lucina.
 
 Se l'audio manca per 10 secondi, il telefono del genitore suona e vibra, e intanto prova a
 ricollegarsi. Succede anche se si ferma il microfono, se si scarica il telefono del bimbo o se
@@ -58,6 +62,8 @@ Per ogni coppia: Android/Android, iPhone/iPhone, iPhone in camera con Android al
 - [ ] Modalità aereo sul telefono del genitore: allarme
 - [ ] App chiusa dalle recenti, su ciascun telefono: avviso al genitore
 - [ ] Telefonata in arrivo sul telefono del bimbo: allarme, poi ripresa
+- [ ] Video: diretta, cambio fotocamera, schermo oscurato per 2 ore, temperatura del telefono in carica
+- [ ] Blocco e sblocco del telefono del bimbo: il video va in pausa e poi riparte, l'audio non si ferma
 - [ ] Un respiro o un lamento leggero si sente dall'altra stanza
 - [ ] Allarme udibile con suoneria silenziosa e Non disturbare
 

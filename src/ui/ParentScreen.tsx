@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, BackHandler, Pressable, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
+import { MediaStream, RTCView } from 'react-native-webrtc';
 import { ParentControls, ParentView, startParent } from '../parentMonitor';
 import { Sensitivity, THRESHOLD_DB } from '../core/noise';
 import { Button, Choice, Notice, Screen, T, Wave } from './kit';
@@ -8,6 +9,38 @@ import { Button, Choice, Notice, Screen, T, Wave } from './kit';
 function Awake() {
   useKeepAwake();
   return null;
+}
+
+/** L'immagine si vede solo se è in diretta: mai un fotogramma vecchio. */
+function Video({ track, state, full }: { track: any; state: ParentView['video']; full?: boolean }) {
+  const stream = useMemo(() => new MediaStream([track]), [track]);
+  useEffect(() => () => stream.release(false), [stream]);
+  return (
+    <View pointerEvents="none" style={{ flex: 1, backgroundColor: '#000' }}>
+      <RTCView
+        streamURL={stream.toURL()}
+        objectFit={full ? 'contain' : 'cover'}
+        style={{ flex: 1 }}
+      />
+      {state !== 'live' && (
+        <View
+          style={{
+            position: 'absolute',
+            inset: 0,
+            padding: 20,
+            // Coperta nera e non trasparenza: su Android il video ignora l'opacità.
+            backgroundColor: '#000',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <T style={{ color: '#FFFFFF', textAlign: 'center' }}>
+            {state === 'frozen' ? 'Video fermo. L’audio continua.' : 'Il video sta arrivando…'}
+          </T>
+        </View>
+      )}
+    </View>
+  );
 }
 
 const clock = (t: number) =>
@@ -50,6 +83,7 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'audio' | 'both' | 'buzz'>('both');
   const [sensitivity, setSensitivity] = useState<Sensitivity>('media');
+  const [full, setFull] = useState(false);
   const controls = useRef<ParentControls | null>(null);
 
   useEffect(() => {
@@ -76,7 +110,8 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
   };
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      confirmExit();
+      if (full) setFull(false);
+      else confirmExit();
       return true;
     });
     return () => sub.remove();
@@ -87,6 +122,23 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
   // Il rosso solo se prima si sentiva: durante il primo collegamento non c'è allarme.
   const bad = !!h.bad && !!view?.everLive;
   const battery = view && view.battery >= 0 ? Math.round(view.battery * 100) : null;
+
+  const showVideo =
+    live && !!view.videoTrack && view.video !== 'off' && view.video !== 'paused';
+
+  // Se il collegamento cade si torna da soli alla schermata rossa.
+  if (full && showVideo) {
+    return (
+      <Screen fixed black>
+        <Awake />
+        <Video track={view.videoTrack} state={view.video} full />
+        <View style={{ padding: 24, gap: 16 }}>
+          <Wave levels={view.levels} threshold={mode === 'audio' ? undefined : THRESHOLD_DB[sensitivity]} />
+          <Button label="Riduci" plain onPress={() => setFull(false)} />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen alarm={bad}>
@@ -107,6 +159,20 @@ export function ParentScreen({ code, onExit }: { code: string; onExit: () => voi
           attiva l’hotspot su uno, collega l’altro e inquadra di nuovo il codice. Su iPhone, Ninnolo deve avere il
           permesso Rete locale.
         </Notice>
+      )}
+
+      {showVideo && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ingrandisci il video"
+          onPress={() => setFull(true)}
+          style={{ aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden' }}
+        >
+          <Video track={view.videoTrack} state={view.video} />
+        </Pressable>
+      )}
+      {live && view.video === 'paused' && (
+        <Notice>Video in pausa: il telefono del bimbo ha lo schermo bloccato. L’audio continua.</Notice>
       )}
 
       {view?.everLive && (

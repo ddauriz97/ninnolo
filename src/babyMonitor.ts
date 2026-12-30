@@ -1,6 +1,7 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import { mediaDevices } from 'react-native-webrtc';
 import guardia from '../modules/guardia';
+import { Camera, CameraView } from './camera';
 import { BabySession } from './core/baby';
 import { History } from './core/noise';
 import { encodePairing, isPrivateIPv4, newKey } from './core/protocol';
@@ -11,10 +12,20 @@ export interface BabyView {
   code: string | null;
   levels: number[];
   micOk: boolean;
+  camera: CameraView;
   listeners: { id: string; name: string; connected: boolean }[];
 }
 
-export async function startBaby(onView: (v: BabyView) => void): Promise<() => void> {
+export interface BabyControls {
+  stop(): void;
+  setVideo(on: boolean): void;
+  flip(): void;
+}
+
+export async function startBaby(
+  video: boolean,
+  onView: (v: BabyView) => void,
+): Promise<BabyControls> {
   if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
     await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => {});
   }
@@ -55,12 +66,18 @@ export async function startBaby(onView: (v: BabyView) => void): Promise<() => vo
         onView({
           code,
           levels: history.levels,
+          camera: camera.view,
           micOk: session.mic !== 'dead',
           listeners: session.listeners,
         }),
     });
-    undo.push(() => session.stop());
+    const camera = new Camera((track, paused) => session.setCamera(track, paused));
+    undo.push(
+      () => session.stop(),
+      () => camera.close(),
+    );
     await session.start();
+    camera.set(video);
 
     const server = await listenTcp((s) => session.accept(s));
     undo.push(() => server.close());
@@ -73,7 +90,7 @@ export async function startBaby(onView: (v: BabyView) => void): Promise<() => vo
       session.tick();
     });
     undo.push(() => sub.remove());
-    return stop;
+    return { stop, setVideo: (on) => camera.set(on), flip: () => camera.flip() };
   } catch (e) {
     stop();
     throw e;

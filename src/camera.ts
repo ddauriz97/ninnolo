@@ -1,0 +1,83 @@
+import { AppState } from 'react-native';
+import { MediaStream, mediaDevices } from 'react-native-webrtc';
+
+export interface CameraView {
+  state: 'off' | 'starting' | 'on' | 'denied' | 'error';
+  url: string | null;
+  front: boolean;
+}
+
+/**
+ * Fotocamera del telefono del bimbo. Android e iOS la tolgono alle app in background,
+ * quindi si spegne quando lo schermo si blocca e si riaccende al ritorno.
+ */
+export class Camera {
+  view: CameraView = { state: 'off', url: null, front: false };
+  private wanted = false;
+  private stream: MediaStream | null = null;
+  private work: Promise<void> = Promise.resolve();
+  private background = false;
+  private sub = AppState.addEventListener('change', (s) => {
+    if (s === 'background') this.background = true;
+    else if (s === 'active') this.background = false;
+    else return;
+    this.sync(true);
+  });
+
+  constructor(private onTrack: (track: any | null, paused: boolean) => Promise<void>) {}
+
+  set(on: boolean) {
+    this.wanted = on;
+    this.sync(false);
+  }
+
+  flip() {
+    this.view = { ...this.view, front: !this.view.front };
+    this.sync(true);
+  }
+
+  close() {
+    this.wanted = false;
+    this.sub.remove();
+    this.sync(false);
+  }
+
+  /** Un'operazione alla volta: la stessa fotocamera non si può aprire due volte. */
+  private sync(restart: boolean) {
+    this.work = this.work.then(() => this.apply(restart)).catch(() => {});
+  }
+
+  private async apply(restart: boolean) {
+    const on = this.wanted && !this.background;
+    if (this.stream && (!on || restart)) {
+      const old = this.stream;
+      this.stream = null;
+      this.view = { ...this.view, state: 'off', url: null };
+      await this.onTrack(null, this.wanted);
+      old.getTracks().forEach((t) => t.stop());
+      old.release();
+    }
+    if (!on) {
+      this.view = { ...this.view, state: 'off', url: null };
+      await this.onTrack(null, this.wanted);
+      return;
+    }
+    if (this.stream) return;
+    this.view = { ...this.view, state: 'starting' };
+    try {
+      this.stream = await mediaDevices.getUserMedia({
+        video: {
+          facingMode: this.view.front ? 'user' : 'environment',
+          width: 640,
+          height: 480,
+          frameRate: 15,
+        },
+      });
+      this.view = { ...this.view, state: 'on', url: this.stream.toURL() };
+      await this.onTrack(this.stream.getVideoTracks()[0] ?? null, false);
+    } catch (e: any) {
+      const denied = /permission|denied|NotAllowed|Security/i.test(`${e?.name} ${e?.message ?? e}`);
+      this.view = { ...this.view, state: denied ? 'denied' : 'error', url: null };
+    }
+  }
+}

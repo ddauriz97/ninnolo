@@ -1,7 +1,7 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import guardia from '../modules/guardia';
 import { History, NoiseDetector, Sensitivity } from './core/noise';
-import { ParentSession, ParentState } from './core/parent';
+import { ParentSession, ParentState, VideoState } from './core/parent';
 import { decodePairing } from './core/protocol';
 import { connectTcp, deviceId, rtc, savePairing } from './platform';
 
@@ -22,6 +22,8 @@ export interface ParentView {
   alarm: boolean;
   lastLoss: { at: number; seconds: number } | null;
   noiseAt: number;
+  video: VideoState;
+  videoTrack: any;
 }
 
 export interface ParentControls {
@@ -77,6 +79,8 @@ export async function startParent(
         alarm,
         lastLoss,
         noiseAt,
+        video: session.video,
+        videoTrack: session.videoTrack,
       });
     },
   });
@@ -109,7 +113,10 @@ export async function startParent(
   };
 
   guardia.start('parent', 'Ninnolo è attiva', 'Stai ascoltando la stanza del bimbo.');
+  // A schermo spento il video si ferma da solo: risparmia batteria su entrambi.
+  session.setWatching(AppState.currentState === 'active');
   const subs = [
+    AppState.addEventListener('change', (s) => session.setWatching(s === 'active')),
     guardia.addListener('onTick', onTick),
     guardia.addListener('onAlarm', (e) => {
       alarm = e.active;

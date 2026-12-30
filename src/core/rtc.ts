@@ -29,13 +29,13 @@ export class IceQueue {
   }
 }
 
-export async function findStat(pc: any, match: (r: any) => boolean): Promise<any | null> {
+/** La prima statistica di quel tipo, per audio o video. */
+export async function readStats(pc: any): Promise<(type: string, kind: string) => any | null> {
   const report = await pc.getStats();
-  let found: any = null;
-  report.forEach((r: any) => {
-    if (!found && match(r)) found = r;
-  });
-  return found;
+  const all: any[] = [];
+  report.forEach((r: any) => all.push(r));
+  return (type, kind) =>
+    all.find((r) => r.type === type && (r.kind ?? r.mediaType ?? 'audio') === kind) ?? null;
 }
 
 /** Dati che il telefono del bimbo manda due volte al secondo. */
@@ -44,6 +44,8 @@ export interface Heartbeat {
   mic: 'ok' | 'silent' | 'dead';
   battery: number;
   charging: boolean;
+  /** 'paused': accesa, ma il telefono del bimbo ha lo schermo spento. */
+  video: 'off' | 'on' | 'paused';
 }
 
 export function parseHeartbeat(data: unknown): Heartbeat | 'bye' | null {
@@ -57,6 +59,7 @@ export function parseHeartbeat(data: unknown): Heartbeat | 'bye' | null {
       mic: m.mic === 'ok' || m.mic === 'silent' ? m.mic : 'dead',
       battery: typeof m.battery === 'number' ? m.battery : -1,
       charging: m.charging === true,
+      video: m.video === 'on' || m.video === 'paused' ? m.video : 'off',
     };
   } catch {
     return null;

@@ -13,12 +13,12 @@ type Theme = typeof light;
 const ThemeContext = createContext<Theme>(light);
 export const useTheme = () => useContext(ThemeContext);
 
-export function Screen(p: { children: ReactNode; alarm?: boolean; fixed?: boolean }) {
+export function Screen(p: { children: ReactNode; alarm?: boolean; fixed?: boolean; black?: boolean }) {
   const scheme = useColorScheme();
-  const t = p.alarm ? alert : scheme === 'dark' ? dark : light;
+  const t = p.black ? dark : p.alarm ? alert : scheme === 'dark' ? dark : light;
   return (
     <ThemeContext.Provider value={t}>
-      <StatusBar style={t === light ? 'dark' : 'light'} />
+      <StatusBar style={t === light ? 'dark' : 'light'} hidden={!!p.black} />
       <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
         {p.fixed ? (
           p.children
