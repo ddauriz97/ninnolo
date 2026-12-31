@@ -38,6 +38,7 @@
     },
     "plugins": [
       "./plugins/englishByDefault",
+      "./plugins/noMemorySampling",
       [
         "expo-camera",
         {

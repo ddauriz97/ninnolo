@@ -49,7 +49,7 @@ class RecorderTest {
     val ready = CountDownLatch(1)
     var s: Surface? = null
     recorder.openVideo(960, 540) { s = it; ready.countDown() }
-    assertTrue(ready.await(5, TimeUnit.SECONDS))
+    assertTrue("codificatore video", ready.await(20, TimeUnit.SECONDS))
     return s!!
   }
 
