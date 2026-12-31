@@ -1,0 +1,64 @@
+name: Google Play
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Senza i segreti compila lo stesso, con la chiave di prova: serve a trovare errori, ma Google Play rifiuta quel file.
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CHIAVE: ${{ secrets.ANDROID_KEYSTORE }}
+      PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Numero di versione
+        run: |
+          jq --argjson n "$((GITHUB_RUN_NUMBER + 100))" --arg d "$(date -u +%FT%TZ)" --arg c "${GITHUB_SHA::7}" \
+            '.expo.android.versionCode = $n | .expo.extra.date = $d | .expo.extra.commit = $c' app.json > a.tmp
+          mv a.tmp app.json
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compila
+        run: |
+          firma=()
+          if [ -n "$CHIAVE" ]; then
+            echo "$CHIAVE" | base64 -di > "$RUNNER_TEMP/chiave.jks"
+            firma=(-Pandroid.injected.signing.store.file="$RUNNER_TEMP/chiave.jks"
+              -Pandroid.injected.signing.store.password="$PASSWORD"
+              -Pandroid.injected.signing.key.alias=ninnolo
+              -Pandroid.injected.signing.key.password="$PASSWORD")
+          else
+            echo "::warning::Mancano i segreti ANDROID_KEYSTORE e ANDROID_KEYSTORE_PASSWORD: il file non va bene per Google Play."
+          fi
+          cd android && ./gradlew bundleRelease --no-daemon -q "${firma[@]}"
+      - name: Controlla il file
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab ninnolo.aab
+          ls -l ninnolo.aab
+          keytool -printcert -jarfile ninnolo.aab | grep -E "Owner|SHA256:"
+          grep -oE 'targetSdkVersion="[0-9]+"|versionCode="[0-9]+"|name="android.permission[^"]*"' \
+            "$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml | grep merged_manifest | head -1)" | sort -u
+          python3 tools/pagine16k.py ninnolo.aab
+      - name: Elimina la chiave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/chiave.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.CHIAVE != '' && 'ninnolo-google-play' || 'solo-prova-non-per-google-play' }}
+          path: ninnolo.aab
+          if-no-files-found: error

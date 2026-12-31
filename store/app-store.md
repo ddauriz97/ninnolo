@@ -143,10 +143,10 @@ Da aprile 2027 Apple chiede anche gli screenshot per iPhone Duo.
 
 - [ ] Registrare `it.ninnolo.app` su developer.apple.com e attivare **Time Sensitive Notifications**. Senza,
       la firma fallisce.
-- [ ] Creare l'app in App Store Connect e i segreti GitHub (vedi README).
+- [ ] Creare l'app in App Store Connect e i segreti GitHub (vedi [docs/sviluppo.md](../docs/sviluppo.md)).
 - [ ] Unire queste modifiche in `main`: l'URL della privacy funziona solo da quel momento.
 - [ ] Rispondere sulla crittografia. L'app usa algoritmi standard (DTLS-SRTP e NaCl) oltre a quelli di iOS. Se
       distribuisci in Francia possono servire documenti in più: escluderla evita il problema.
 - [ ] Dichiarare se sei un operatore commerciale (DSA): è obbligatorio per distribuire nell'Unione europea.
-- [ ] Completare le prove del README su telefoni veri, prima di inviare: Apple non accetta versioni di prova
+- [ ] Completare le prove di [docs/sviluppo.md](../docs/sviluppo.md) su telefoni veri, prima di inviare: Apple non accetta versioni di prova
       (regola 2.2) e qui un guasto non segnalato è un rischio reale.
