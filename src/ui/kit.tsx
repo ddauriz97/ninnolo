@@ -18,6 +18,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { lettering } from '../core/language';
 import { language, t as text } from '../i18n';
 import { Icon, IconName } from './icons';
+import { useSheetBack } from './useBack';
 
 /** Giallo: c'è un rumore. Rosso: il bimbo non si sente. Nessun altro colore. */
 const light = {
@@ -459,6 +460,7 @@ export function Sheet(p: { title: string; close?: string; onClose: () => void; c
   const t = useTheme();
   const wide = useWide();
   const edges = useSafeAreaInsets();
+  useSheetBack(p.onClose);
   return (
     <Modal
       visible

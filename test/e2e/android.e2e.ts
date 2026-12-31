@@ -77,6 +77,14 @@ const back = async () => {
   // Il telefono simulato può metterci più di un secondo a far scendere un pannello: prima, il tocco va perso.
   await sleep(2000);
 };
+/** Finestre dell'app: con un pannello aperto sono due. Il telefono simulato può metterci secondi. */
+const windows = () => (sh('dumpsys window windows').match(/Window #\d+ Window\{[^}]*it\.ninnolo\.app\//g) ?? []).length;
+async function untilWindows(n: number) {
+  const end = Date.now() + 12000;
+  while (windows() !== n && Date.now() < end) await sleep(300);
+  console.log('finestre:', windows(), 'attese:', n);
+  await sleep(1000);
+}
 const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
 const probe = (f: string) =>
   JSON.parse(execSync(`ffprobe -v error -show_format -show_streams -count_frames -of json ${f}`, { maxBuffer: 64e6 }).toString());
@@ -317,7 +325,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     expect(w).toContain('clip-1');
     expect(w).toContain('clip-2');
     await tapAt(986, 1325);
-    await sleep(2000);
+    await sleep(4000);
     shot('intero');
     sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
     await sleep(3000);
@@ -326,17 +334,19 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     sh('settings put system user_rotation 0');
     await sleep(2500);
     await tapAt(911, 194);
-    await sleep(500);
+    await untilWindows(2);
     shot('regola');
     await back();
+    await untilWindows(1);
     await tapAt(868, 1552);
     await until(() => light, 5000, 'comando luce');
     await tapAt(540, 1552);
-    await sleep(500);
+    await untilWindows(2);
     shot('ninna-nanna');
     await tapAt(540, 2206);
     await until(() => lull === 'brahms', 5000, 'comando ninna nanna');
     await back();
+    await untilWindows(1);
     // Senza aspettare: intanto il telefono simulato deve ricevere la voce.
     spawn('adb', ['shell', 'input swipe 209 1552 209 1552 3000']);
     await sleep(2000);
