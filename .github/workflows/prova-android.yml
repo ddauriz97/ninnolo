@@ -1,6 +1,10 @@
 name: Prova Android
 on:
   workflow_dispatch:
+    inputs:
+      ascolto:
+        description: Misura solo la memoria del genitore in ascolto, per questi minuti (0 = prova completa)
+        default: '0'
 permissions:
   contents: read
 concurrency:
@@ -8,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 # Codice finto, usato solo tra l'emulatore e il telefono simulato.
 env:
+  ASCOLTO: ${{ inputs.ascolto }}
   EXPO_PUBLIC_PROVA: NIN1/AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw/47651/10.0.2.2
 jobs:
   android:

@@ -7,5 +7,7 @@ grep -q '^OK (' /tmp/t.txt || bad=1
 adb logcat -d -s Ninnolo:* | tail -30
 adb logcat -c
 adb install -r android/app/build/outputs/apk/release/app-release.apk || bad=1
-npx vitest run --config vitest.e2e.config.mts || bad=1
+solo=()
+[ "${ASCOLTO:-0}" != 0 ] && solo=(-t "telefono del genitore")
+npx vitest run --config vitest.e2e.config.mts "${solo[@]}" || bad=1
 exit $bad

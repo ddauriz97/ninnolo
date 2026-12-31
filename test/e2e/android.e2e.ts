@@ -19,6 +19,8 @@ const rtc: Rtc = {
   description: (type, sdp) => ({ type, sdp }),
   candidate: (c) => c,
 };
+/** Minuti di solo ascolto da misurare; 0 = prova completa. */
+const LISTEN = Number(process.env.ASCOLTO || 0);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const adb = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 64e6 });
 const sh = (c: string) => adb('shell', c).toString();
@@ -328,6 +330,17 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await until(() => b.listeners.some((l) => l.connected), 40000, 'app collegata');
     await sleep(8000);
     shot('genitore');
+    if (LISTEN) {
+      // Solo la memoria: metà del tempo guardando il video, metà con lo schermo spento.
+      memory('0 min, schermo acceso');
+      for (let m = 1; m <= LISTEN; m++) {
+        if (m === Math.floor(LISTEN / 2) + 1) sh('input keyevent KEYCODE_SLEEP');
+        await sleep(60000);
+        memory(`${m} min, schermo ${m > LISTEN / 2 ? 'spento' : 'acceso'}`);
+      }
+      expect(b.listeners.some((l) => l.connected)).toBe(true);
+      return;
+    }
     memory('genitore, inizio');
     // Fluidità misurata da Android, con l'onda in movimento.
     sh(`dumpsys gfxinfo ${APP} reset`);
