@@ -265,18 +265,22 @@ class Recorder(private val onSegment: (Segment) -> Unit) {
 
     val clip = clipWriter
     if (clip == null) {
-      if (now < markUntilUs && ready) clipWriter = open("clip", now - preUs)
+      if (now < markUntilUs && ready) clipWriter = open("clip", now - preUs, true)
     } else if (now > markUntilUs || now - clip.startUs > ROTATE_US) {
       finish(clip)
       clipWriter = null
     }
   }
 
-  /** Apre un file e ci mette quello che c'è in memoria da `fromUs` in poi. */
-  private fun open(kind: String, fromUs: Long): Writer? {
+  /**
+   * Apre un file e ci mette quello che c'è in memoria da `fromUs` in poi. Con `early` parte dal fotogramma
+   * completo precedente: se la fotocamera rallenta, meglio un po' di più che perdere l'inizio del rumore.
+   */
+  private fun open(kind: String, fromUs: Long, early: Boolean = false): Writer? {
     val hasVideo = video != null
     // Il video si può tagliare solo su un fotogramma completo.
-    val first = ring.firstOrNull { it.video == hasVideo && it.key && it.ptsUs >= fromUs }
+    val first = (if (early) ring.lastOrNull { it.video == hasVideo && it.key && it.ptsUs <= fromUs } else null)
+      ?: ring.firstOrNull { it.video == hasVideo && it.key && it.ptsUs >= fromUs }
       ?: ring.lastOrNull { it.video == hasVideo && it.key }
       ?: return null
     val folder = dir ?: return null

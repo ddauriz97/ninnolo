@@ -102,9 +102,9 @@ class RecorderTest {
     assertTrue(f.video)
     val tracks = inspect(f.path)
     assertEquals(2, tracks.size)
-    // 3 secondi prima, 1 di rumore, 2 dopo. Prima può mancarne fino a uno: si comincia da un fotogramma completo.
-    tracks.forEach { assertTrue("$it", it.seconds in 4.8..8.0 && it.firstKey) }
-    assertTrue("${f.endMs - f.startMs}", f.endMs - f.startMs in 4800..8000)
+    // 3 secondi prima, 1 di rumore, 2 dopo. Prima può essercene un po' di più: si comincia da un fotogramma completo.
+    tracks.forEach { assertTrue("$it", it.seconds in 5.3..9.0 && it.firstKey) }
+    assertTrue("${f.endMs - f.startMs}", f.endMs - f.startMs in 5300..9000)
     close()
     assertEquals(1, files.size)
   }
