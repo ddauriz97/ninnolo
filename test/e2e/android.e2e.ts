@@ -236,6 +236,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     for (let i = 0; i < 480; i++) samples[i] = Math.sin((n++ * 2 * Math.PI * 440) / 48000) * amp * (0.6 + 0.4 * Math.sin(n / 9000)) * 32767;
     src.onData({ samples, sampleRate: 48000, bitsPerSample: 16, channelCount: 1, numberOfFrames: 480 });
   }, 10);
+  let upright = false;
   const cam = new W.nonstandard.RTCVideoSource();
   const video = cam.createTrack();
   const frame = new Uint8ClampedArray((960 * 540 * 3) / 2).fill(128);
@@ -243,19 +244,22 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
   const camera = setInterval(() => {
     for (let y = 0; y < 540; y++) for (let x = 0; x < 960; x += 1) frame[y * 960 + x] = ((x + k * 8) >> 6) % 2 === (y >> 6) % 2 ? 210 : 60;
     k++;
-    cam.onFrame({ width: 960, height: 540, data: frame });
+    cam.onFrame({ width: 960, height: 540, data: frame, rotation: upright ? 90 : 0 });
   }, 100);
   if (!fs.existsSync('/tmp/scaricato.mp4')) {
     execSync('ffmpeg -v error -f lavfi -i testsrc=s=960x540:r=15 -f lavfi -i sine=440 -t 12 -pix_fmt yuv420p /tmp/scaricato.mp4');
   }
   const clip = fs.readFileSync('/tmp/scaricato.mp4');
+  // Il secondo è verticale: deve riempire lo schermo anche quando si rivede.
+  execSync('ffmpeg -v error -y -f lavfi -i testsrc=s=540x960:r=15 -f lavfi -i sine=440 -t 12 -pix_fmt yuv420p /tmp/verticale.mp4');
+  const tall = fs.readFileSync('/tmp/verticale.mp4');
   const log = new SessionLog('sprova1', Date.now() - 150000);
   for (let t = log.startedAt; t < Date.now(); t += 500) {
     const at = (t - log.startedAt) / 1000;
     log.push((at > 40 && at < 48) || (at > 100 && at < 112) ? 0.3 : 0.004 + 0.004 * Math.random(), t);
   }
   log.addSegment({ id: 'clip-1', kind: 'clip', start: 33000, end: 33000 + 12000, bytes: clip.length, video: true });
-  log.addSegment({ id: 'clip-2', kind: 'clip', start: 95000, end: 95000 + 12000, bytes: clip.length, video: true });
+  log.addSegment({ id: 'clip-2', kind: 'clip', start: 95000, end: 95000 + 12000, bytes: tall.length, video: true });
   let zoom = 1;
   let light = false;
   let lull: 'brahms' | null = null;
@@ -263,7 +267,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
   const b = new BabySession({
     rtc, key: pairing.key, stream: new W.MediaStream([track]), now: Date.now, zeroMeansDead: false,
     battery: () => ({ level: 0.6, charging: true }), onChange: () => {}, log,
-    read: (_, o, len) => clip.subarray(o, o + len).toString('base64'),
+    read: (id, o, len) => (id === 'clip-2' ? tall : clip).subarray(o, o + len).toString('base64'),
     fineLevels: () => [0.5 + Math.random(), 0.5 + Math.random()], status: () => ({
       zoom, record: 'clip', tools: true, light, lull, voice: '', cry: amp > 0.1 ? 0.8 : 0, move: 0,
     }),
@@ -336,9 +340,20 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await tapAt(540, 2221);
     await sleep(5000);
     shot('revisione');
+    // Al secondo rumore, quello con il filmato verticale.
+    await tapAt(860, 2230);
+    await sleep(3000);
+    shot('revisione-verticale');
     await back();
     await back();
-    shot('di-nuovo-diretta');
+    upright = true;
+    await sleep(3000);
+    shot('diretta-verticale');
+    await tapAt(986, 1325);
+    await sleep(5000);
+    shot('intero-verticale');
+    await back();
+    await sleep(500);
     // Schermo bloccato: il collegamento deve reggere.
     sh('input keyevent 26');
     await sleep(15000);

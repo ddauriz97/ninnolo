@@ -190,7 +190,7 @@
   "wholeOnBaby": "赤ちゃん側のスマホだけにあります。",
   "wholeLater": "聞くのをやめるとコピーできます。",
   "wholeCopying": "コピー中（{percent}%）。2台とも電源を入れたままにしてください。",
-  "copyWhole": "これもコピー",
+  "copyWhole": "このスマホにもコピー",
   "alarmTooLow": "アラームの音が小さすぎます",
   "alarmTooLowHint": "スマホのアラーム音量は{percent}%です。マナーモードでも、Ninnoloはこの音量で鳴ります。",
   "alarmTooLowKeys": "音量は{percent}%です。スマホのボタンで上げてください。",

@@ -28,6 +28,7 @@ export function Zoomable({
   onTap,
   onZoom,
   free,
+  fill,
   mapTop = 12,
 }: {
   children: ReactNode;
@@ -38,6 +39,8 @@ export function Zoomable({
   onZoom?: (on: boolean) => void;
   /** Si sposta anche senza ingrandire: a tutto schermo, dove non c'è una pagina da scorrere. */
   free?: boolean;
+  /** Riempie sempre lo spazio, anche se così si vede solo la parte centrale. */
+  fill?: boolean;
   mapTop?: number;
 }) {
   const t = useTheme();
@@ -50,7 +53,7 @@ export function Zoomable({
   /** Quanto si può stringere: fino a vederla intera. */
   const least = w ? Math.min(w / cw, h / ch) : 1;
 
-  const start = w ? Math.max(least, Math.min(1, w / (SEEN * cw), h / (SEEN * ch))) : 1;
+  const start = w && !fill ? Math.max(least, Math.min(1, w / (SEEN * cw), h / (SEEN * ch))) : 1;
 
   const scale = useSharedValue(1);
   const x = useSharedValue(0);

@@ -190,7 +190,7 @@
   "wholeOnBaby": "Csak a baba telefonján van meg.",
   "wholeLater": "A figyelés végén átmásolhatod.",
   "wholeCopying": "Másolás, {percent}%. Hagyd bekapcsolva mindkét telefont.",
-  "copyWhole": "Ennek a másolása is",
+  "copyWhole": "Másolás erre a telefonra is",
   "alarmTooLow": "A riasztás túl halk lenne",
   "alarmTooLowHint": "Az ébresztő hangereje {percent}%. A riasztás ezt használja, néma módban is.",
   "alarmTooLowKeys": "A hangerő {percent}%. Vedd feljebb a telefon gombjaival.",

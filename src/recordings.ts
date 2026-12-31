@@ -2,6 +2,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import guardia from '../modules/guardia';
 import { LogData, Segment } from './core/log';
+import { videoAspect } from './core/mp4';
 
 export interface Saved extends LogData {
   role: 'baby' | 'parent';
@@ -28,6 +29,23 @@ export function openSession(id: string): string {
 
 export const segmentFile = (session: string, segment: string) =>
   new File(folder(session), `${segment}.mp4`);
+
+/** Larghezza ÷ altezza di un filmato copiato qui; null se non si riesce a leggere. */
+export function shape(session: string, s: Segment): number | null {
+  try {
+    const f = segmentFile(session, s.id).open();
+    try {
+      return videoAspect((offset, length) => {
+        f.offset = offset;
+        return f.readBytesSync(length);
+      }, s.bytes);
+    } finally {
+      f.close();
+    }
+  } catch {
+    return null;
+  }
+}
 
 /** Vero solo se il file è completo: a metà copia è più corto. */
 export function isLocal(session: string, s: Segment): boolean {

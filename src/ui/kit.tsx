@@ -132,15 +132,15 @@ export function Page(p: {
 }
 
 /** In piedi il video arriva ai bordi dello schermo; di traverso ha gli angoli tondi. */
-export function Stage({ children, style }: ViewProps) {
+export function Stage({ children, style, tall }: ViewProps & { tall?: boolean }) {
   const wide = useWide();
   const { width } = useWindowDimensions();
   return (
     <View
       style={[
         { flexGrow: 1, flexBasis: 270, minHeight: 190, overflow: 'hidden', backgroundColor: '#0B0B0B' },
-        // In piedi non più alto di così: si taglierebbe troppa stanza ai lati.
-        wide ? { borderRadius: 18 } : { marginHorizontal: -PAD, maxHeight: Math.min(width, 640) * 0.78 },
+        // In piedi non più alto di così: si taglierebbe troppa stanza ai lati. Un video verticale invece ci guadagna.
+        wide ? { borderRadius: 18 } : { marginHorizontal: -PAD, maxHeight: Math.min(width, 640) * (tall ? 1.25 : 0.78) },
         style,
       ]}
     >

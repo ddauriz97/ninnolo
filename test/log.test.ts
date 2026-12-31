@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LogMirror, Segment, SessionLog, awaitsClip, loudness, overview, segmentAt, slotLevel, summary } from '../src/core/log';
+import { LogMirror, Segment, SessionLog, awaitsClip, endAt, loudness, overview, segmentAt, slotLevel, summary } from '../src/core/log';
 import { answerGet } from '../src/core/transfer';
 
 const run = (log: SessionLog, from: number, secs: number, level: number) => {
@@ -115,4 +115,21 @@ it('aspetta il filmato di un rumore solo per poco', () => {
   expect(['soft', 'medium', 'loud']).toContain(loudness(e.peak));
   expect(loudness(0)).toBe('loud');
   expect(loudness(-90)).toBe('soft');
+});
+
+it('smesso di ascoltare, i rumori e i filmati che nascono dopo non si aspettano', () => {
+  const l = new SessionLog('a', 1000);
+  run(l, 1000, 30, 0.001);
+  run(l, 31000, 60, 0.3);
+  l.addSegment({ id: 'prima', kind: 'clip', start: 20000, end: 51000, bytes: 1, video: true });
+  l.addSegment({ id: 'dopo', kind: 'clip', start: 49500, end: 85000, bytes: 1, video: true });
+  l.events.push({ id: 9, start: 70000, end: 75000, peak: -5 });
+  const d = endAt(l.toData(), 51000);
+  expect(d.segments.map((s) => s.id)).toEqual(['prima']);
+  expect(d.events.length).toBe(1);
+  expect(d.events[0]!.end).toBe(50000);
+  expect(d.levels.length).toBe(50);
+  expect(d.events.some((e) => awaitsClip(d, e))).toBe(false);
+  // Il diario vero non cambia.
+  expect(l.segments.length).toBe(2);
 });

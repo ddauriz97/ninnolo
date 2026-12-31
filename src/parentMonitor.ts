@@ -1,6 +1,6 @@
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import guardia from '../modules/guardia';
-import { LogData, Segment, awaitsClip } from './core/log';
+import { LogData, Segment, awaitsClip, endAt } from './core/log';
 import { NoiseDetector, Sensitivity, THRESHOLD_DB, toDb } from './core/noise';
 import { ParentSession, ParentState, VideoState } from './core/parent';
 import { decodePairing } from './core/protocol';
@@ -18,8 +18,10 @@ const LOW_BATTERY = 0.15;
 /** Quante volte riprovare un filmato che non è arrivato. */
 const COPY_TRIES = 3;
 /** Alla fine dell'ascolto: quanto aspettare un filmato che non arriva o un collegamento caduto. */
-const LAST_CLIP_MS = 30000;
+const LAST_CLIP_MS = 12000;
 const LAST_LINK_MS = 15000;
+/** Un filmato che non avanza da tanto così non si aspetta più. */
+const STUCK_MS = 20000;
 /** Il rumore è finito dopo questo silenzio: un pianto ha le sue pause. */
 const NOISE_TAIL_MS = 5000;
 /** Un pianto ha le sue pause: per tanto così lo si considera ancora in corso. */
@@ -119,6 +121,8 @@ export async function startParent(
   const coming = new Set<string>();
   let phase: ParentView['phase'] = 'listening';
   let finishAt = 0;
+  /** Ultimo istante in cui è arrivato un pezzo di filmato. */
+  let movedAt = 0;
   let wholeCopy: number | null = null;
   let following: ((id: string, fraction: number) => void) | null = null;
   let alarm = false;
@@ -153,6 +157,7 @@ export async function startParent(
     onHeartbeat: (h) => feed.push(h.fine.length ? h.fine : [h.level, h.level]),
     write: (s, offset, data) => writeChunk(session.log.data!.id, s, offset, data),
     onProgress: (s, fraction) => {
+      movedAt = now();
       download = fraction < 1 ? { id: s.id, fraction } : null;
       following?.(s.id, fraction);
     },
@@ -184,7 +189,7 @@ export async function startParent(
         video: session.video,
         videoTrack: session.videoTrack,
         record: hb?.record ?? 'no',
-        log: session.log.data,
+        log: diary(),
         download,
         phase,
         wholeCopy,
@@ -192,13 +197,19 @@ export async function startParent(
     },
   });
 
-  const save = () => {
+  /** Finito l'ascolto conta solo quello che è successo fino a lì. */
+  function diary() {
     const log = session.log.data;
+    return log && finishAt ? endAt(log, finishAt) : log;
+  }
+
+  const save = () => {
+    const log = diary();
     if (log && log.levels.length > 5) saveSession('parent', log);
   };
 
   const copyClips = () => {
-    const log = session.log.data;
+    const log = diary();
     if (!log || !getSettings().copyClips) return;
     for (const s of log.segments) {
       if (s.kind !== 'clip' || coming.has(s.id) || (tries.get(s.id) ?? 0) >= COPY_TRIES) continue;
@@ -215,14 +226,14 @@ export async function startParent(
 
   /** Finito l'ascolto si aspettano solo i filmati che possono ancora arrivare. */
   const followFinish = (now: number) => {
-    const log = session.log.data;
+    const log = diary();
     if (session.healthy()) lastLive = now;
     const late = now - finishAt;
     const waiting =
       !!log &&
       getSettings().copyClips &&
       now - lastLive < LAST_LINK_MS &&
-      (coming.size > 0 ||
+      ((coming.size > 0 && now - Math.max(movedAt, finishAt) < STUCK_MS) ||
         late < 2500 ||
         (late < LAST_CLIP_MS &&
           ['clip', 'full'].includes(session.heartbeat?.record ?? 'no') &&
@@ -414,7 +425,7 @@ export async function startParent(
       save();
     },
     async copyWhole() {
-      const log = session.log.data;
+      const log = diary();
       if (!log || wholeCopy !== null) return false;
       const parts = log.segments.filter((s) => s.kind === 'full' && !isLocal(log.id, s));
       const total = parts.reduce((n, s) => n + s.bytes, 0);

@@ -6,9 +6,10 @@ import * as Sharing from 'expo-sharing';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { LogData, NoiseEvent, Segment, segmentAt } from '../core/log';
 import { t } from '../i18n';
-import { isLocal, segmentFile } from '../recordings';
+import { isLocal, segmentFile, shape } from '../recordings';
 import { RUN_UP } from './Night';
 import { Back, Bar, Bare, Button, Link, Progress, T, useWide } from './kit';
+import { Over, useControls } from './Controls';
 import { Timeline, TimelineHandle } from './Timeline';
 import { Zoomable } from './Zoomable';
 import { useBack } from './useBack';
@@ -71,6 +72,7 @@ export function Review(p: {
       try {
         await player.replaceAsync(segmentFile(now.log.id, s.id).uri);
         if (mine !== request.current) return;
+        if (s.video) setAspect(shape(now.log.id, s) ?? 16 / 9);
         setCurrent(s);
         player.currentTime = Math.max(0, (to - s.start) / 1000);
         if (play) player.play();
@@ -86,9 +88,6 @@ export function Review(p: {
   }, []);
   useBack(p.onExit);
 
-  useEventListener(player, 'videoTrackChange', ({ videoTrack: v }) => {
-    if (v?.size.width && v.size.height) setAspect(v.size.width / v.size.height);
-  });
   useEventListener(player, 'playingChange', (e) => setPlaying(e.isPlaying));
   useEventListener(player, 'timeUpdate', (e) => {
     if (!current || !player.playing) return;
@@ -111,44 +110,47 @@ export function Review(p: {
 
   const wide = useWide();
   const edges = useSafeAreaInsets();
+  const film = !!current?.video;
+  // Con il video fermo, o senza video, i comandi restano: sono l'unica cosa da toccare.
+  const controls = useControls(!film || !playing);
+  const side = { paddingLeft: edges.left + 22, paddingRight: edges.right + 22 };
   return (
     <Bare>
-      <View style={{ flex: 1 }}>
-        {current?.video ? (
-          <Zoomable free aspect={aspect} mapTop={edges.top + 64}>
-            <VideoView player={player} nativeControls={false} contentFit="contain" style={{ flex: 1 }} />
-          </Zoomable>
-        ) : (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
-            <T style={{ textAlign: 'center' }}>
-              {!loading
-                ? (message ?? (current ? t('transmitAudio') : ''))
-                : p.progress
-                  ? t('fetchingAt', { percent: Math.round(p.progress * 100) })
-                  : t('fetching')}
-            </T>
-            {loading && !!p.progress && (
-              <View style={{ width: 220 }}>
-                <Progress value={p.progress} />
-              </View>
-            )}
-          </View>
-        )}
-        <View style={{ position: 'absolute', left: edges.left + 22, right: edges.right + 22, top: edges.top + 6 }}>
-          <Bar>
-            <Back label={p.exitLabel} onPress={p.onExit} />
-            {current && <Link label={t('share')} onPress={() => share().catch(() => {})} />}
-          </Bar>
+      {film ? (
+        <Zoomable free aspect={aspect} onTap={controls.toggle} mapTop={edges.top + 64}>
+          <VideoView player={player} nativeControls={false} contentFit="contain" style={{ flex: 1 }} />
+        </Zoomable>
+      ) : (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+          <T style={{ textAlign: 'center' }}>
+            {!loading
+              ? (message ?? (current ? t('transmitAudio') : ''))
+              : p.progress
+                ? t('fetchingAt', { percent: Math.round(p.progress * 100) })
+                : t('fetching')}
+          </T>
+          {loading && !!p.progress && (
+            <View style={{ width: 220 }}>
+              <Progress value={p.progress} />
+            </View>
+          )}
         </View>
-      </View>
-      <View
+      )}
+      <Over at="top" controls={controls} style={{ ...side, paddingTop: edges.top + 4, paddingBottom: 6 }}>
+        <Bar>
+          <Back label={p.exitLabel} onPress={p.onExit} />
+          {current && <Link label={t('share')} onPress={() => share().catch(() => {})} />}
+        </Bar>
+      </Over>
+      <Over
+        at="bottom"
+        controls={controls}
         style={{
-          paddingLeft: edges.left + 22,
-          paddingRight: edges.right + 22,
+          ...side,
           paddingTop: 10,
           paddingBottom: edges.bottom + 14,
           gap: 14,
-          ...(wide && { flexDirection: 'row' as const, alignItems: 'center' as const }),
+          ...(wide && { flexDirection: 'row', alignItems: 'center' }),
         }}
       >
         <View style={wide && { flex: 1 }}>
@@ -176,7 +178,7 @@ export function Review(p: {
             onPress={() => jump(events.find((e) => e.start - RUN_UP > at.current + 500))}
           />
         </View>
-      </View>
+      </Over>
     </Bare>
   );
 }

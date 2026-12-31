@@ -190,7 +190,7 @@
   "wholeOnBaby": "Se on vain vauvan puhelimessa.",
   "wholeLater": "Voit kopioida sen, kun lopetat.",
   "wholeCopying": "Kopioidaan, {percent} %. Jätä molemmat puhelimet päälle.",
-  "copyWhole": "Kopioi tämäkin",
+  "copyWhole": "Kopioi myös tähän puhelimeen",
   "alarmTooLow": "Hälytys kuuluisi liian hiljaa",
   "alarmTooLowHint": "Herätyskellon äänenvoimakkuus on {percent} %. Hälytys käyttää sitä myös äänettömällä.",
   "alarmTooLowKeys": "Äänenvoimakkuus on {percent} %. Lisää ääntä puhelimen painikkeilla.",

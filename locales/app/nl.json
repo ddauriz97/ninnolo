@@ -190,7 +190,7 @@
   "wholeOnBaby": "Staat alleen op de telefoon van de baby.",
   "wholeLater": "Je kunt hem kopiëren als je stopt.",
   "wholeCopying": "Kopiëren, {percent}%. Laat beide telefoons aan.",
-  "copyWhole": "Kopieer deze ook",
+  "copyWhole": "Ook naar deze telefoon kopiëren",
   "alarmTooLow": "Het alarm zou te zacht zijn",
   "alarmTooLowHint": "Het wekkervolume staat op {percent}%. Het alarm gebruikt dat volume, ook als de telefoon op stil staat.",
   "alarmTooLowKeys": "Het volume staat op {percent}%. Zet het harder met de knoppen van de telefoon.",

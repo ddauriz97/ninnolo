@@ -190,7 +190,7 @@
   "wholeOnBaby": "Només és al mòbil del bebè.",
   "wholeLater": "La podràs copiar quan deixis d’escoltar.",
   "wholeCopying": "S’està copiant, {percent}%. Deixa engegats tots dos mòbils.",
-  "copyWhole": "Copia també aquesta",
+  "copyWhole": "Copia-la també en aquest mòbil",
   "alarmTooLow": "L’alarma se sentiria poc",
   "alarmTooLowHint": "El volum del despertador està al {percent}%. És el que fa servir l’alarma, fins i tot en silenci.",
   "alarmTooLowKeys": "El volum està al {percent}%. Apuja’l amb els botons del mòbil.",

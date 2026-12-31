@@ -190,7 +190,7 @@
   "wholeOnBaby": "Je len v telefóne pri bábätku.",
   "wholeLater": "Skopírovať ju môžete po skončení počúvania.",
   "wholeCopying": "Kopírujem, {percent} %. Oba telefóny nechajte zapnuté.",
-  "copyWhole": "Skopírovať aj túto",
+  "copyWhole": "Skopírovať aj do tohto telefónu",
   "alarmTooLow": "Alarm by bolo slabo počuť",
   "alarmTooLowHint": "Hlasitosť budíka je {percent} %. Alarm používa práve ju, aj v tichom režime.",
   "alarmTooLowKeys": "Hlasitosť je {percent} %. Zvýšte ju tlačidlami na telefóne.",

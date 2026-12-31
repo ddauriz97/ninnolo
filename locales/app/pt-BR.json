@@ -190,7 +190,7 @@
   "wholeOnBaby": "Está só no celular do bebê.",
   "wholeLater": "Você poderá copiá-la quando parar de ouvir.",
   "wholeCopying": "Copiando, {percent}%. Deixe os dois celulares ligados.",
-  "copyWhole": "Copiar esta também",
+  "copyWhole": "Copiar também para este celular",
   "alarmTooLow": "O alarme ficaria baixo demais",
   "alarmTooLowHint": "O volume do despertador está em {percent}%. É ele que o alarme usa, mesmo no modo silencioso.",
   "alarmTooLowKeys": "O volume está em {percent}%. Aumente com os botões do celular.",

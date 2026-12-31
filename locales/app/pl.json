@@ -190,7 +190,7 @@
   "wholeOnBaby": "Jest tylko na telefonie dziecka.",
   "wholeLater": "Skopiujesz je po zakończeniu nasłuchu.",
   "wholeCopying": "Kopiuję, {percent}%. Nie wyłączaj telefonów.",
-  "copyWhole": "Skopiuj też to",
+  "copyWhole": "Skopiuj też na ten telefon",
   "alarmTooLow": "Alarm byłby za cichy",
   "alarmTooLowHint": "Głośność budzika to {percent}%. Alarm używa właśnie jej, nawet w trybie cichym.",
   "alarmTooLowKeys": "Głośność to {percent}%. Zwiększ ją przyciskami telefonu.",

@@ -190,7 +190,7 @@
   "wholeOnBaby": "只在寶寶端手機上。",
   "wholeLater": "停止收聽後可以複製。",
   "wholeCopying": "正在複製，{percent}%。請讓兩支手機都保持開啟。",
-  "copyWhole": "把這個也複製過來",
+  "copyWhole": "也複製到這支手機",
   "alarmTooLow": "警報聲會太小",
   "alarmTooLowHint": "鬧鐘音量為 {percent}%。即使在靜音模式下，警報也使用這個音量。",
   "alarmTooLowKeys": "音量為 {percent}%。請用手機按鍵調高。",

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Platform, Pressable, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { MediaStream, RTCView } from 'react-native-webrtc';
-import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import guardia from '../../modules/guardia';
 import { ParentControls, ParentView, startParent } from '../parentMonitor';
@@ -12,10 +11,11 @@ import { LevelFeed } from '../feed';
 import { clock, t } from '../i18n';
 import { isLocal } from '../recordings';
 import { getSettings, setSetting, useSettings } from '../settings';
+import { Over, useControls } from './Controls';
 import { LiveWave } from './LiveWave';
 import { Night, Whole } from './Night';
 import { Review } from './Review';
-import { LullabySheet, RoomTools, useReader } from './RoomTools';
+import { LullabySheet, RoomTools } from './RoomTools';
 import { recordHint, recordOptions } from './SettingsScreen';
 import { Strip } from './Strip';
 import { Zoomable } from './Zoomable';
@@ -45,8 +45,6 @@ import {
 } from './kit';
 import { useBack } from './useBack';
 
-/** A tutto schermo i comandi spariscono dopo questo tempo senza tocchi. */
-const CONTROLS_MS = 3500;
 /** Dopo questo tempo senza trovare l'altro telefono si spiega cosa controllare. */
 const NOT_FOUND_MS = 12000;
 /** Sotto questo volume l'allarme rischia di non svegliare. */
@@ -424,8 +422,8 @@ function Listening({
   );
   const status = <Status big tone={now.tone} title={now.title} detail={now.detail} />;
   const picture = canShow ? (
-    <Stage>
-      <Zoomable aspect={aspect} onTap={() => setFull(true)} onZoom={setZoomed}>
+    <Stage tall={aspect < 1}>
+      <Zoomable fill aspect={aspect} onTap={() => setFull(true)} onZoom={setZoomed}>
         <Video track={view.videoTrack} state={view.video} onAspect={setAspect} />
       </Zoomable>
       {view.video !== 'live' && <Waiting state={view.video} />}
@@ -630,69 +628,48 @@ function FullVideo(p: {
   sheet: React.ReactNode;
 }) {
   const edges = useSafeAreaInsets();
-  const [shown, setShown] = useState(true);
-  const [touches, setTouches] = useState(0);
-  const reader = useReader();
+  const controls = useControls();
+  const { visible } = controls;
   const wide = useWide();
-  useEffect(() => {
-    if (!shown || reader) return;
-    const timer = setTimeout(() => setShown(false), CONTROLS_MS);
-    return () => clearTimeout(timer);
-  }, [shown, reader, touches]);
-  const visible = shown || reader;
-  const fade = useAnimatedStyle(() => ({ opacity: withTiming(visible ? 1 : 0, { duration: 220 }) }), [visible]);
   const side = { left: edges.left + 22, right: edges.right + 22 };
   const loud = p.status.tone === 'accent';
   return (
     <Bare>
       <Awake />
-      <Zoomable free aspect={p.aspect} onTap={() => setShown(!shown)} mapTop={edges.top + 64}>
+      <Zoomable free aspect={p.aspect} onTap={controls.toggle} mapTop={edges.top + 64}>
         <Video track={p.view.videoTrack} state={p.view.video} onAspect={p.onAspect} />
       </Zoomable>
       {p.view.video !== 'live' && <Waiting state={p.view.video} />}
-      <Animated.View
-        pointerEvents={visible ? 'box-none' : 'none'}
-        onTouchStart={() => setTouches((n) => n + 1)}
-        style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, fade]}
+      <Over
+        at="top"
+        controls={controls}
+        style={{ paddingTop: edges.top + 4, paddingLeft: side.left, paddingRight: side.right, paddingBottom: 6 }}
       >
-        <View style={{ paddingTop: edges.top + 4, paddingLeft: side.left, paddingRight: side.right, paddingBottom: 6, backgroundColor: '#00000099' }}>
-          <Bar>
-            <Back label={t('shrink')} onPress={p.onSmall} />
-            <T v="soft" style={{ color: '#FFFFFF' }}>
-              {p.room}
-            </T>
-          </Bar>
-        </View>
-      </Animated.View>
-      <Animated.View
-        pointerEvents={visible ? 'box-none' : 'none'}
-        onTouchStart={() => setTouches((n) => n + 1)}
-        style={[{ position: 'absolute', bottom: 0, left: 0, right: 0 }, fade]}
+        <Bar>
+          <Back label={t('shrink')} onPress={p.onSmall} />
+          <T v="soft" style={{ color: '#FFFFFF' }}>
+            {p.room}
+          </T>
+        </Bar>
+      </Over>
+      <Over
+        at="bottom"
+        controls={controls}
+        style={{ paddingTop: 12, paddingLeft: side.left, paddingRight: side.right, paddingBottom: edges.bottom + 14, gap: 12 }}
       >
-        <View
-          style={{
-            paddingTop: 12,
-            paddingLeft: side.left,
-            paddingRight: side.right,
-            paddingBottom: edges.bottom + 14,
-            gap: 12,
-            backgroundColor: '#00000099',
-          }}
-        >
-          <LiveWave feed={p.feed} threshold={p.threshold} height={44} overVideo />
-          {wide ? (
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-              <View style={{ flex: 1 }}>{p.tools}</View>
-              <View style={{ flex: 1 }}>{p.buttons}</View>
-            </View>
-          ) : (
-            <>
-              {p.tools}
-              {p.buttons}
-            </>
-          )}
-        </View>
-      </Animated.View>
+        <LiveWave feed={p.feed} threshold={p.threshold} height={44} overVideo />
+        {wide ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <View style={{ flex: 1 }}>{p.tools}</View>
+            <View style={{ flex: 1 }}>{p.buttons}</View>
+          </View>
+        ) : (
+          <>
+            {p.tools}
+            {p.buttons}
+          </>
+        )}
+      </Over>
       {/* Il rumore si vede sempre, anche con i comandi nascosti. */}
       {(visible || loud) && (
         <View pointerEvents="none" style={{ position: 'absolute', top: edges.top + 66, left: side.left }}>

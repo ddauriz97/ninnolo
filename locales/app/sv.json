@@ -190,7 +190,7 @@
   "wholeOnBaby": "Den finns bara på bebisens telefon.",
   "wholeLater": "Du kan kopiera den när du slutar lyssna.",
   "wholeCopying": "Kopierar, {percent} %. Låt båda telefonerna vara på.",
-  "copyWhole": "Kopiera den här också",
+  "copyWhole": "Kopiera till den här telefonen också",
   "alarmTooLow": "Larmet skulle höras dåligt",
   "alarmTooLowHint": "Alarmvolymen är {percent} %. Det är den som larmet använder, även i tyst läge.",
   "alarmTooLowKeys": "Volymen är {percent} %. Höj den med telefonens knappar.",

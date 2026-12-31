@@ -190,7 +190,7 @@
   "wholeOnBaby": "Den er kun på babyens telefon.",
   "wholeLater": "Du kan kopiere den, når du stopper.",
   "wholeCopying": "Kopierer, {percent} %. Lad begge telefoner være tændt.",
-  "copyWhole": "Kopiér også den",
+  "copyWhole": "Kopiér også til denne telefon",
   "alarmTooLow": "Alarmen vil være for svag",
   "alarmTooLowHint": "Vækkeurets lydstyrke er på {percent} %. Det er den, alarmen bruger, også når telefonen er på lydløs.",
   "alarmTooLowKeys": "Lydstyrken er på {percent} %. Skru op med telefonens knapper.",

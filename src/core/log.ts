@@ -182,6 +182,20 @@ export function awaitsClip(log: LogData, e: NoiseEvent, waitMs = 25000): boolean
   return log.levels.length * SLOT_MS - e.end < waitMs;
 }
 
+/**
+ * Il diario fermo al momento in cui si è smesso di ascoltare. Nella stanza il telefono va avanti:
+ * un filmato nato dopo finisce ben oltre, e aspettarlo vorrebbe dire non finire mai se c'è ancora rumore.
+ */
+export function endAt(log: LogData, now: number): LogData {
+  const end = Math.max(0, now - log.startedAt);
+  return {
+    ...log,
+    levels: log.levels.slice(0, Math.ceil(end / SLOT_MS)),
+    events: log.events.filter((e) => e.start < end).map((e) => (e.end > end ? { ...e, end } : e)),
+    segments: log.segments.filter((s) => s.start < end && s.end <= end + 5000),
+  };
+}
+
 export type Loudness = 'soft' | 'medium' | 'loud';
 export const loudness = (peak: number): Loudness =>
   peak >= THRESHOLD_DB.bassa ? 'loud' : peak >= THRESHOLD_DB.media ? 'medium' : 'soft';

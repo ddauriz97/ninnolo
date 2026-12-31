@@ -190,7 +190,7 @@
   "wholeOnBaby": "Yalnızca bebeğin telefonunda.",
   "wholeLater": "Dinlemeyi bırakınca kopyalayabilirsiniz.",
   "wholeCopying": "Kopyalanıyor, %{percent}. İki telefonu da açık bırakın.",
-  "copyWhole": "Bunu da kopyala",
+  "copyWhole": "Bu telefona da kopyala",
   "alarmTooLow": "Alarm çok kısık çalar",
   "alarmTooLowHint": "Çalar saatin ses düzeyi %{percent}. Alarm, sessiz modda bile bu düzeyi kullanır.",
   "alarmTooLowKeys": "Ses düzeyi %{percent}. Telefonun tuşlarıyla yükseltin.",

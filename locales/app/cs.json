@@ -190,7 +190,7 @@
   "wholeOnBaby": "Je jen v telefonu u miminka.",
   "wholeLater": "Zkopírujete si ji, až poslech ukončíte.",
   "wholeCopying": "Kopíruji, {percent} %. Nechte oba telefony zapnuté.",
-  "copyWhole": "Zkopírovat i tuto",
+  "copyWhole": "Zkopírovat i do tohoto telefonu",
   "alarmTooLow": "Alarm by byl moc tichý",
   "alarmTooLowHint": "Hlasitost budíku je {percent} %. Podle ní zní i alarm, a to i v tichém režimu.",
   "alarmTooLowKeys": "Hlasitost je {percent} %. Zvyšte ji tlačítky na telefonu.",
