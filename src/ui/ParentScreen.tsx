@@ -47,6 +47,8 @@ import { useBack } from './useBack';
 
 /** Dopo questo tempo senza trovare l'altro telefono si spiega cosa controllare. */
 const NOT_FOUND_MS = 12000;
+/** Per quanto si tiene aperto quello che c'era, se il collegamento cade. */
+const KEEP_OPEN_MS = 5000;
 /** Sotto questo volume l'allarme rischia di non svegliare. */
 const LOW_ALARM = 0.5;
 
@@ -181,23 +183,34 @@ function Listening({
   const canShow = live && !!view.videoTrack && view.video !== 'off' && view.video !== 'paused';
 
   useBack(() => {
-    if (full) setFull(false);
+    if (full && canShow) setFull(false);
     else if (phase !== 'listening') onExit();
     else if (view?.everLive) confirmStop();
     else onExit();
   });
   useEffect(() => {
-    // Se il collegamento cade si torna da soli alla schermata che lo dice.
+    // La schermata che dice che il collegamento è caduto si vede subito. Se torna entro poco si
+    // ritrova quello che era aperto: un attimo di Wi-Fi incerta non chiude un pannello sotto il dito.
     if (!gone) return;
-    setFull(false);
-    setNight(false);
-    setReviewAt(null);
-    setSheet(null);
+    const id = setTimeout(() => {
+      setNight(false);
+      setReviewAt(null);
+      setSheet(null);
+    }, KEEP_OPEN_MS);
+    return () => clearTimeout(id);
   }, [gone]);
   useEffect(() => {
+    if (canShow) return;
+    const id = setTimeout(() => setFull(false), KEEP_OPEN_MS);
+    return () => clearTimeout(id);
+  }, [canShow]);
+  useEffect(() => {
     // Di traverso il video occupa tutto lo schermo; rimettendo il telefono dritto torna piccolo.
-    setFull(wide && canShow);
+    if (wide && canShow) setFull(true);
   }, [wide, canShow]);
+  useEffect(() => {
+    if (!wide) setFull(false);
+  }, [wide]);
   useEffect(() => {
     if (!live || asked) return;
     setAsked(true);

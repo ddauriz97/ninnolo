@@ -72,6 +72,16 @@ async function tapAt(x: number, y: number) {
   sh(`input tap ${x} ${y}`);
   await sleep(700);
 }
+/** Il telefono simulato a volte esita e il tocco cade mentre la schermata cambia: si riprova, come farebbe chiunque. */
+async function tapUntil(x: number, y: number, done: () => boolean, what: string) {
+  for (let i = 1; i <= 3; i++) {
+    await tapAt(x, y);
+    const end = Date.now() + 6000;
+    while (!done() && Date.now() < end) await sleep(200);
+    if (done()) return i > 1 && console.log(what, 'al tentativo', i);
+  }
+  await until(done, 0, what);
+}
 const back = async () => {
   sh('input keyevent 4');
   // Il telefono simulato può metterci più di un secondo a far scendere un pannello: prima, il tocco va perso.
@@ -308,7 +318,9 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
   await b.setCamera(video);
   let down = false;
   const server = net.createServer((x) => (down ? x.destroy() : b.accept(x as any))).listen(pairing.port, '0.0.0.0');
-  const h = setInterval(() => b.tick(), 500);
+  /** Come una Wi-Fi che esita: il collegamento resta, ma non arriva più niente. */
+  let hold = false;
+  const h = setInterval(() => hold || b.tick(), 500);
   try {
     sh(`am force-stop ${APP}`);
     sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
@@ -340,15 +352,20 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await tapAt(911, 194);
     await untilWindows(2);
     shot('regola');
+    hold = true;
+    await sleep(3400);
+    hold = false;
+    await sleep(4000);
+    await untilWindows(2);
+    shot('regola-dopo-esitazione');
+    expect(windows(), 'un attimo di Wi-Fi incerta ha chiuso il pannello').toBe(2);
     await back();
     await untilWindows(1);
-    await tapAt(868, 1552);
-    await until(() => light, 5000, 'comando luce');
+    await tapUntil(868, 1552, () => light, 'comando luce');
     await tapAt(540, 1552);
     await untilWindows(2);
     shot('ninna-nanna');
-    await tapAt(540, 2206);
-    await until(() => lull === 'brahms', 5000, 'comando ninna nanna');
+    await tapUntil(540, 2206, () => lull === 'brahms', 'comando ninna nanna');
     await back();
     await untilWindows(1);
     // Senza aspettare: intanto il telefono simulato deve ricevere la voce.
