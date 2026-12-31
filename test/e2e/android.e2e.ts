@@ -1,5 +1,5 @@
 /** L'app vera su un telefono Android virtuale, con un secondo telefono simulato qui. */
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync, execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import wrtc from '@roamhq/wrtc';
@@ -64,7 +64,10 @@ async function tap(text: string, scroll = false) {
   sh(`input tap ${p![0]} ${p![1]}`);
   await sleep(700);
 }
-/** Dove l'onda si muove, Android a volte non elenca i pulsanti: lì si tocca per posizione (su 1080 × 2400). */
+/**
+ * Dove l'onda si muove, Android non elenca i pulsanti, e cercarli ferma per minuti il telefono simulato:
+ * lì si tocca per posizione (su 1080 × 2400).
+ */
 async function tapAt(x: number, y: number) {
   sh(`input tap ${x} ${y}`);
   await sleep(700);
@@ -110,11 +113,12 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   const pairing = { ...decodePairing(code!)!, addresses: ['127.0.0.1'] };
   const got = new Map<string, Buffer>();
   const fine: number[][] = [];
+  const moves: number[] = [];
   const p = new ParentSession({
     rtc, pairing, id: 'prova', name: 'Prova', now: Date.now,
     connect: (host, port) => net.connect({ host, port }) as any,
     onChange: () => {}, onLog: () => {}, onProgress: () => {},
-    onHeartbeat: (h) => fine.push(h.fine),
+    onHeartbeat: (h) => { fine.push(h.fine); moves.push(h.move); },
     write: (s, o, d) => got.set(s.id, Buffer.concat([(got.get(s.id) ?? Buffer.alloc(0)).subarray(0, o), Buffer.from(d, 'base64')])),
   });
   const h = setInterval(() => p.tick(), 500);
@@ -153,6 +157,8 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     expect(p.video).toBe('live');
     // Cambiando modalità il file continuo si chiude ed entra nell'elenco.
     expect(p.log.data!.segments).toEqual([]);
+    console.log('movimento', moves.join(' '));
+    expect(Math.max(...moves)).toBeGreaterThanOrEqual(0);
     p.command({ t: 'rec', v: 'clip' });
     await until(() => (p.log.data?.segments.length ?? 0) > 0, 15000, 'filmato in elenco');
     const s = p.log.data!.segments[0]!;
@@ -206,7 +212,7 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   await tap('Registrazioni');
   await sleep(1500);
   shot('registrazioni');
-  await tapAt(300, 560);
+  await tapAt(300, 664);
   await sleep(1500);
   shot('sessione-bimbo');
   // In arabo tutto si specchia, compresa la parte piena degli interruttori.
@@ -292,7 +298,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     console.log('copiati:', w);
     expect(w).toContain('clip-1');
     expect(w).toContain('clip-2');
-    await tap('Ingrandisci il video');
+    await tapAt(986, 1325);
     await sleep(2000);
     shot('intero');
     sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
@@ -301,20 +307,22 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     sh('settings put system user_rotation 0');
     await sleep(2500);
     await back();
-    await tap('Regola');
+    await tapAt(911, 194);
     shot('regola');
-    await tap('Fatto');
-    await tap('Luce');
+    await back();
+    await tapAt(868, 1552);
     await until(() => light, 5000, 'comando luce');
-    await tap('Ninna nanna');
+    await tapAt(540, 1552);
     await sleep(500);
     shot('ninna-nanna');
-    await tap('Avvia nella stanza', true);
+    await tapAt(540, 2206);
     await until(() => lull === 'brahms', 5000, 'comando ninna nanna');
     await back();
-    let talk: [number, number] | null = null;
-    await until(() => !!(talk = find('Parla')), 30000, 'trovare Parla');
-    sh(`input swipe ${talk![0]} ${talk![1]} ${talk![0]} ${talk![1]} 3000`);
+    // Senza aspettare: intanto il telefono simulato deve ricevere la voce.
+    spawn('adb', ['shell', 'input swipe 209 1552 209 1552 3000']);
+    await sleep(2000);
+    shot('parla');
+    await sleep(2500);
     console.log('pezzi di voce:', said.length);
     expect(said.length).toBeGreaterThan(5);
     const after = said.length;
@@ -322,10 +330,10 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     // Lasciato il pulsante il microfono è spento: al massimo arriva l'ultimo pezzo.
     expect(said.length - after).toBeLessThan(4);
     shot('comandi');
-    await tap(find('Stanotte') ? 'Stanotte' : 'Oggi');
+    await tapAt(540, 1717);
     await sleep(1000);
     shot('stanotte');
-    await tap('Riproduci i rumori');
+    await tapAt(540, 2221);
     await sleep(5000);
     shot('revisione');
     await back();
@@ -360,9 +368,10 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     b.stop();
     await sleep(15000);
     shot('fermato');
-    await tap('Smetti di ascoltare');
+    await tapAt(540, 2048);
     await sleep(2000);
     shot('fine');
+    expect(find('Rivedi i rumori') ?? find('Fine')).not.toBeNull();
   } finally {
     clearInterval(h);
     clearInterval(mic);
