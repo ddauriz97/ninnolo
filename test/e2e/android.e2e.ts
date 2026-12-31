@@ -331,14 +331,18 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await sleep(8000);
     shot('genitore');
     if (LISTEN) {
-      // Solo la memoria: metà del tempo guardando il video, metà con lo schermo spento.
+      // Solo la memoria: tre minuti guardando il video, il resto con lo schermo spento, come di notte.
       memory('0 min, schermo acceso');
       for (let m = 1; m <= LISTEN; m++) {
-        if (m === Math.floor(LISTEN / 2) + 1) sh('input keyevent KEYCODE_SLEEP');
+        if (m === 4) sh('input keyevent KEYCODE_SLEEP');
         await sleep(60000);
-        memory(`${m} min, schermo ${m > LISTEN / 2 ? 'spento' : 'acceso'}`);
+        memory(`${m} min, schermo ${m > 3 ? 'spento' : 'acceso'}`);
       }
       expect(b.listeners.some((l) => l.connected)).toBe(true);
+      sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
+      await sleep(5000);
+      memory('riaperta');
+      shot('riaperta');
       return;
     }
     memory('genitore, inizio');

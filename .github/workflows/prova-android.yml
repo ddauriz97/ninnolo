@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: prova-${{ github.ref }}
+  group: prova-${{ github.ref }}-${{ inputs.ascolto }}
   cancel-in-progress: true
 # Codice finto, usato solo tra l'emulatore e il telefono simulato.
 env:

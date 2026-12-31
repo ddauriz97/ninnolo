@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -46,6 +46,7 @@ export function LiveWave({
   const [bars, setBars] = useState<Bar[]>([]);
   const start = useRef(Date.now());
   const last = useRef({ id: 0, x: 0 });
+  const recent = useRef<Bar[]>([]);
   const shift = useSharedValue(0);
 
   useEffect(() => {
@@ -70,10 +71,16 @@ export function LiveWave({
           last.current = { id: last.current.id + 1, x };
           return { id: last.current.id, x, level };
         });
-        setBars((old) => [...old.filter((b) => b.x > passed - width - STEP), ...added]);
+        recent.current = [...recent.current.filter((b) => b.x > passed - width - STEP), ...added];
+        // Con l'app non visibile Android mette da parte i disegni senza farli: in una notte riempirebbero la memoria.
+        if (AppState.currentState !== 'background') setBars(recent.current);
       }),
     [feed, width],
   );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setBars(recent.current));
+    return () => sub.remove();
+  }, []);
 
   const way = forward();
   const moving = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value * way }] }));
