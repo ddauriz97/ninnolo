@@ -427,10 +427,34 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await tap('PROVA');
     await sleep(9000);
     expect(b.listeners.some((l) => l.connected)).toBe(true);
+    // Con Ninnolo in secondo piano la schermata non si aggiorna: l'app deve reggere lo stesso, anche quando si torna.
+    const pid = () => sh(`pidof ${APP} || true`).trim();
+    const first = pid();
+    sh('input keyevent 3');
+    await sleep(2000);
+    down = true;
+    (b as any).conns.forEach((c: any) => c.pc?.close());
+    await sleep(8000);
+    down = false;
+    await until(() => b.listeners.some((l) => l.connected), 60000, 'ricollegata in secondo piano');
+    await sleep(3000);
+    expect(pid(), 'chiusa in secondo piano, collegamento caduto').toBe(first);
+    sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
+    await sleep(7000);
+    shot('tornato-dopo-caduta');
+    expect(pid(), 'chiusa tornando, collegamento caduto').toBe(first);
     // Fermato di proposito: niente allarme subito, il conto alla rovescia dà il tempo di tornare.
+    sh('input keyevent 3');
+    await sleep(2000);
     b.stop();
-    await sleep(15000);
+    await sleep(20000);
+    shot('fermato-in-secondo-piano');
+    expect(pid(), 'chiusa in secondo piano, monitor fermato').toBe(first);
+    sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
+    await sleep(6000);
     shot('fermato');
+    expect(pid(), 'chiusa tornando, monitor fermato').toBe(first);
+    expect(notes()).not.toContain('channel=interrotto');
     await tapAt(540, 2048);
     await sleep(2000);
     shot('fine');
