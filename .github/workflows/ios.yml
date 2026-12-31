@@ -35,30 +35,29 @@ jobs:
           jq --arg n "$GITHUB_RUN_NUMBER" --arg d "$(date -u +%FT%TZ)" --arg c "${GITHUB_SHA::7}" \
             '.expo.ios.buildNumber = $n | .expo.extra.date = $d | .expo.extra.commit = $c' app.json > a.tmp
           mv a.tmp app.json
-      # Le librerie scaricate e il codice già compilato: Xcode rifà solo quello che è cambiato.
+      # Le librerie già scaricate.
       - uses: actions/cache@v4
         with:
-          path: |
-            ~/Library/Caches/CocoaPods
-            ~/xcode-cache
-          key: ios-xcode-${{ github.run_id }}
-          restore-keys: ios-xcode-
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ hashFiles('package-lock.json') }}
+          restore-keys: pods-
       - name: Genera il progetto iOS
         run: |
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
       # L'archivio non è firmato: così non si crea un certificato nuovo a ogni build.
       # La firma avviene all'invio, con il certificato gestito da Apple.
+      # La memoria di Xcode evita di compilare più volte le stesse cose nella stessa corsa: 4 minuti invece di 10.
+      # Conservarla tra una corsa e l'altra non accelera, e pesa più di 1 GB.
       - name: Compila
         run: |
           set -o pipefail
           xcodebuild archive \
             -workspace ios/Ninnolo.xcworkspace -scheme Ninnolo -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Ninnolo.xcarchive" \
-            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$HOME/xcode-cache" \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
             CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM_ID" | tee "$RUNNER_TEMP/build.log" \
             | grep -E "error:|warning: .*Guardia|ARCHIVE" || { grep -n "error:" "$RUNNER_TEMP/build.log"; exit 1; }
-      - run: du -sh ~/xcode-cache || true
       # Senza firma l'archivio perde i permessi speciali (notifiche urgenti): una firma locale,
       # senza certificato, li conserva fino all'invio.
       - name: Conserva i permessi speciali
