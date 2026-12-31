@@ -276,6 +276,12 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
       if (c.t === 'light') light = c.on;
       if (c.t === 'lull') lull = 'brahms';
       if (c.t === 'hush') lull = null;
+      if (c.t === 'cut') {
+        // Come il telefono vero: chiude il filmato aperto e, se c'è ancora rumore, ne comincia un altro.
+        const at = Date.now() - log.startedAt;
+        log.addSegment({ id: 'clip-3', kind: 'clip', start: at - 9000, end: at, bytes: clip.length, video: true });
+        log.addSegment({ id: 'clip-4', kind: 'clip', start: at + 300, end: at + 30000, bytes: clip.length, video: true });
+      }
     },
     onSay: (d) => said.push(d), onLevel: () => {},
   });
@@ -308,10 +314,11 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
     await sleep(3000);
     shot('intero-girato');
+    // Raddrizzando il telefono il video torna piccolo da solo.
     sh('settings put system user_rotation 0');
     await sleep(2500);
-    await back();
     await tapAt(911, 194);
+    await sleep(500);
     shot('regola');
     await back();
     await tapAt(868, 1552);
@@ -341,6 +348,8 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await sleep(5000);
     shot('revisione');
     // Al secondo rumore, quello con il filmato verticale.
+    await tapAt(540, 700);
+    await sleep(700);
     await tapAt(860, 2230);
     await sleep(3000);
     shot('revisione-verticale');
@@ -349,7 +358,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     upright = true;
     await sleep(3000);
     shot('diretta-verticale');
-    await tapAt(986, 1325);
+    await tapAt(540, 1000);
     await sleep(5000);
     shot('intero-verticale');
     await back();
@@ -379,6 +388,17 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await until(() => b.listeners.some((l) => l.connected), 60000, 'app ricollegata');
     await sleep(4000);
     shot('ricollegato');
+    // Si smette con il rumore ancora in corso: la copia deve finire lo stesso.
+    amp = 0.4;
+    await sleep(4000);
+    sh('input swipe 830 2227 830 2227 2000');
+    await until(() => !!find('Tutto salvato qui'), 25000, 'fine della copia');
+    shot('salvato');
+    amp = 0.002;
+    await tap('Fine');
+    await tap('PROVA');
+    await sleep(9000);
+    expect(b.listeners.some((l) => l.connected)).toBe(true);
     // Fermato di proposito: niente allarme subito, il conto alla rovescia dà il tempo di tornare.
     b.stop();
     await sleep(15000);
