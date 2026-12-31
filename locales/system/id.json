@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "Kamera digunakan untuk memperlihatkan bayi kepada orang tua dan untuk membaca kode QR.",
-    "NSMicrophoneUsageDescription": "Mikrofon digunakan agar orang tua bisa mendengar kamar bayi.",
+    "NSMicrophoneUsageDescription": "Mikrofon digunakan agar orang tua bisa mendengar kamar bayi. Mikrofon juga dipakai untuk berbicara kepada bayi dari ponsel lainnya.",
     "NSLocalNetworkUsageDescription": "Ninnolo menggunakan jaringan lokal untuk menghubungkan ponsel bayi ke ponsel orang tua."
   },
   "monitor_active": "Pemantauan aktif",

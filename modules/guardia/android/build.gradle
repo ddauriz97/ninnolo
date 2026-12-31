@@ -21,6 +21,8 @@ android {
 dependencies {
   implementation project(':react-native-webrtc')
   implementation 'androidx.core:core-ktx:1.13.1'
+  // Riconosce il pianto, solo sul telefono.
+  implementation 'com.google.ai.edge.litert:litert:1.4.0'
   androidTestImplementation 'androidx.test:runner:1.6.2'
   androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }

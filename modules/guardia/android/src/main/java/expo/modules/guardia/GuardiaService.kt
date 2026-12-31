@@ -113,6 +113,8 @@ class GuardiaService : Service() {
     private const val CHANNEL_CLOSED = "interrotto"
     private const val ID_ACTIVE = 1
     private const val ID_CLOSED = 2
+    private const val CHANNEL_NOISE = "rumori"
+    private const val ID_NOISE = 3
 
     fun start(context: Context, role: String, title: String, text: String) {
       notifications(context).cancel(ID_CLOSED)
@@ -125,8 +127,40 @@ class GuardiaService : Service() {
     }
 
     fun stop(context: Context) {
+      clearNotice(context)
       context.stopService(Intent(context, GuardiaService::class.java))
     }
+
+    /**
+     * Un rumore nella stanza. Sul telefono non suona e non vibra, perché lo fa già l'ascolto;
+     * arriva anche all'orologio, che vibra per conto suo.
+     */
+    fun notice(context: Context, channel: String, title: String, text: String) {
+      if (Build.VERSION.SDK_INT >= 26) {
+        notifications(context).createNotificationChannel(
+          NotificationChannel(CHANNEL_NOISE, channel, NotificationManager.IMPORTANCE_HIGH)
+            .apply {
+              setSound(null, null)
+              enableVibration(false)
+            }
+        )
+      }
+      notifications(context).notify(
+        ID_NOISE,
+        NotificationCompat.Builder(context, CHANNEL_NOISE)
+          .setSmallIcon(context.applicationInfo.icon)
+          .setContentTitle(title)
+          .setContentText(text)
+          .setContentIntent(openApp(context))
+          .setPriority(NotificationCompat.PRIORITY_HIGH)
+          .setCategory(Notification.CATEGORY_EVENT)
+          .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+          .setAutoCancel(true)
+          .build()
+      )
+    }
+
+    fun clearNotice(context: Context) = notifications(context).cancel(ID_NOISE)
 
     private fun notifications(context: Context) =
       context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

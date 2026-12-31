@@ -7,6 +7,7 @@
  */
 import { Command, Heartbeat, IceQueue, Rtc, on, parseHeartbeat, parseJson, readStats } from './rtc';
 import { LogMirror, Segment } from './log';
+import { VoiceSender } from './room';
 import { Downloader } from './transfer';
 import { Message, Pairing, SecureLine, SocketLike, randomId } from './protocol';
 
@@ -32,6 +33,7 @@ export interface ParentDeps {
   onLog(): void;
   write(segment: Segment, offset: number, data: string): void;
   onProgress(segment: Segment, fraction: number): void;
+  readVoice?(offset: number, length: number): string | null;
 }
 
 interface Link {
@@ -71,24 +73,38 @@ export class ParentSession {
 
   readonly log = new LogMirror();
   readonly downloads: Downloader;
+  /** La registrazione da suonare nella stanza. */
+  readonly voice: VoiceSender;
   private ticks = 0;
 
   constructor(private d: ParentDeps) {
+    this.voice = new VoiceSender({
+      now: () => d.now(),
+      send: (text) => this.sendFile(text),
+      read: (offset, length) => d.readVoice?.(offset, length) ?? null,
+    });
     this.downloads = new Downloader({
       now: () => d.now(),
       write: (s, offset, data) => d.write(s, offset, data),
       onProgress: (s, f) => d.onProgress(s, f),
-      send: (text) => {
-        const files = this.link?.files;
-        if (files?.readyState !== 'open') return false;
-        try {
-          files.send(text);
-          return true;
-        } catch {
-          return false;
-        }
-      },
+      send: (text) => this.sendFile(text),
     });
+  }
+
+  private sendFile(text: string): boolean {
+    const files = this.link?.files;
+    if (files?.readyState !== 'open') return false;
+    try {
+      files.send(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** La voce in diretta. Se il canale è chiuso si perde: una frase vecchia non serve più. */
+  say(pcm: string) {
+    this.sendFile(JSON.stringify({ t: 'say', d: pcm }));
   }
 
   get state(): ParentState {
@@ -174,6 +190,7 @@ export class ParentSession {
     this.poll();
     if (this.ticks++ % 2 === 0) this.send(this.log.request());
     this.downloads.tick();
+    this.voice.tick();
     this.d.onChange();
   }
 
@@ -290,7 +307,12 @@ export class ParentSession {
     on(pc, 'datachannel', (e) => {
       if (e.channel.label === 'filmati') {
         l.files = e.channel;
-        on(e.channel, 'message', (ev) => l === this.link && this.downloads.handle(parseJson(ev.data) ?? {}));
+        on(e.channel, 'message', (ev) => {
+          if (l !== this.link) return;
+          const m = parseJson(ev.data) ?? {};
+          if (m.t === 'got') this.voice.handle(m);
+          else this.downloads.handle(m);
+        });
         return;
       }
       l.dcOpen = true;

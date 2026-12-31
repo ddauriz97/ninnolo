@@ -45,7 +45,13 @@ DECIDI TU COSA SENTIRE
 • Tocca due volte il video per ingrandire, poi trascina per spostarti.
 • Video e audio, oppure solo audio.
 • Fino a 4 telefoni in ascolto insieme.
+• Se vuoi, ti avvisa anche quando il bimbo si muove in silenzio, e manda una notifica per ogni rumore.
 • Lo schermo nella stanza diventa nero da solo, così il video continua senza fare luce.
+
+CALMALO DA LONTANO
+• Tieni premuto «Parla» e ti sente.
+• Fai partire una ninna nanna, un fruscio o la tua voce registrata. Può partire anche da sola quando c'è rumore.
+• Accendi una luce calda sullo schermo del telefono nella stanza.
 
 RESTA TUTTO TRA I TUOI TELEFONI
 • Nessun account, nessuna pubblicità, nessun acquisto.
@@ -102,7 +108,10 @@ BACKGROUND AUDIO
 Device A records the room and device B plays it for hours with the screen locked. Audio is the purpose of the app and runs for the whole session. It stops when the user holds "Stop" on either device.
 
 TIME SENSITIVE NOTIFICATION
-Device B schedules one local notification that is only delivered if the app is closed while listening, so a sleeping parent knows the monitor has stopped.
+Device B schedules one local notification that is only delivered if the app is closed while listening, so a sleeping parent knows the monitor has stopped. If the parent turns on "Notification for each noise" (off by default), a noise in the room also sends one, so it can reach a watch.
+
+MICROPHONE ON DEVICE B
+It is on only while the parent holds "Talk" or records a lullaby message. The voice goes to device A over the same encrypted connection.
 
 PRIVACY
 Audio and video go directly between the two devices, encrypted (DTLS-SRTP). Nothing is sent to us. An iPhone or iPad in the baby's room does not record. If another device in the room records noises, the clips are copied to device B over the same encrypted connection, stay in the app's private folder (excluded from iCloud backup) and are deleted after 7 days by default.

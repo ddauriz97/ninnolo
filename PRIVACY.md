@@ -2,7 +2,7 @@
 
 [English version below](#ninnolo-privacy-policy)
 
-Ultimo aggiornamento: 30 dicembre 2026
+Ultimo aggiornamento: 31 dicembre 2026
 
 Ninnolo collega due telefoni sulla stessa rete locale. Non ha account, pubblicità, statistiche d'uso o
 server: chi sviluppa l'app non riceve e non può vedere nessun dato.
@@ -13,6 +13,11 @@ server: chi sviluppa l'app non riceve e non può vedere nessun dato.
   telefoni che hanno inquadrato il suo codice QR o scritto le sue 8 cifre.
 - Audio e video passano direttamente da un telefono all'altro sulla rete locale, cifrati. Non passano da
   internet.
+- Il microfono del telefono del genitore si accende solo mentre tieni premuto **Parla** o registri la tua voce per la
+  ninna nanna. La voce in diretta non viene salvata. La registrazione resta sui due telefoni, finché non ne fai
+  un'altra o disinstalli l'app.
+- Su Android il telefono nella stanza riconosce il pianto da solo, senza internet. Il riconoscimento del movimento
+  confronta le immagini sul telefono e non ne salva nessuna.
 - La fotocamera del telefono del genitore serve solo a leggere il codice QR. La lettura avviene sul telefono.
 
 ## Registrazioni
@@ -22,8 +27,8 @@ server: chi sviluppa l'app non riceve e non può vedere nessun dato.
   stanza per ora non registra.
 - I filmati restano sul telefono del bimbo. Quelli dei rumori si copiano anche sul telefono del genitore, sul
   collegamento cifrato della rete locale; puoi spegnere la copia nelle Impostazioni.
-- Per ogni sessione Ninnolo salva anche un diario: data e ora, livello del rumore secondo per secondo e orari dei
-  rumori.
+- Per ogni sessione Ninnolo salva anche un diario: data e ora, livello del rumore secondo per secondo, orari dei
+  rumori e se sembravano un pianto.
 - Filmati e diari stanno nella cartella privata dell'app. Non finiscono nel backup su iCloud o su Google.
 - Dopo 7 giorni si cancellano (puoi scegliere 1, 7 o 30): succede la prima volta che riapri il monitor o l'elenco
   delle registrazioni. Puoi cancellarli quando vuoi, e si cancellano se disinstalli l'app.
@@ -71,7 +76,7 @@ pubbliche: non scriverci dati personali.
 
 # Ninnolo privacy policy
 
-Last updated: 30 December 2026
+Last updated: 31 December 2026
 
 Ninnolo connects two phones on the same local network. It has no accounts, advertising, usage statistics or
 servers: the developer does not receive and cannot see any data.
@@ -82,6 +87,10 @@ servers: the developer does not receive and cannot see any data.
   typed its 8 digits, hear and see the room.
 - Audio and video go directly from one phone to the other over the local network, encrypted. They do not go
   through the internet.
+- The microphone of the parent's phone is on only while you hold **Talk** or record your voice for the lullaby. Live
+  voice is not saved. The recording stays on the two phones until you make another one or uninstall the app.
+- On Android the phone in the room recognises crying by itself, without the internet. Movement detection compares
+  images on the phone and saves none of them.
 - The camera of the parent's phone is used only to read the QR code. This happens on the phone.
 
 ## Recordings
@@ -91,7 +100,8 @@ servers: the developer does not receive and cannot see any data.
   cannot record yet.
 - Recordings stay on the baby's phone. Recordings of noises are also copied to the parent's phone, over the encrypted
   local connection; you can turn the copy off in Settings.
-- For each session Ninnolo also saves a log: date and time, noise level second by second and the times of noises.
+- For each session Ninnolo also saves a log: date and time, noise level second by second, the times of noises
+  and whether they sounded like crying.
 - Recordings and logs are kept in the app's private folder. They are not included in iCloud or Google backups.
 - They are deleted after 7 days (you can choose 1, 7 or 30), the next time you open the monitor or the list of
   recordings. You can delete them at any time, and they are deleted if you uninstall the app.

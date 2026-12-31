@@ -152,7 +152,7 @@ export function Stage({ children, style }: ViewProps) {
 type Variant = 'title' | 'place' | 'heading' | 'body' | 'soft';
 
 /** Il carattere dell'app ha solo le lettere latine: per le altre si usa quello del telefono. */
-function script(v?: Variant) {
+export function script(v?: Variant) {
   const l = lettering(language());
   if (l.latin) return null;
   return { fontFamily: undefined, letterSpacing: 0, ...(v && { lineHeight: Math.round(s[v].lineHeight * l.tall) }) };
@@ -535,7 +535,7 @@ export const s = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingVertical: 8, borderBottomWidth: 1 },
   choices: { flexDirection: 'row', borderRadius: 12, padding: 4 },
-  thumb: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 9 },
+  thumb: { position: 'absolute', top: 0, bottom: 0, start: 0, borderRadius: 9 },
   choice: { flex: 1, minHeight: 48, padding: 6, alignItems: 'center', justifyContent: 'center' },
   choiceText: { fontFamily, fontSize: 15, fontWeight: '600', textAlign: 'center' },
 });

@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "Kameraa käytetään vauvan näyttämiseen vanhemmalle ja QR-koodin lukemiseen.",
-    "NSMicrophoneUsageDescription": "Mikrofonia käytetään, jotta vanhempi kuulee vauvan huoneen äänet.",
+    "NSMicrophoneUsageDescription": "Mikrofonia käytetään, jotta vanhempi kuulee vauvan huoneen äänet. Sitä käytetään myös vauvalle puhumiseen toisesta puhelimesta.",
     "NSLocalNetworkUsageDescription": "Ninnolo yhdistää vauvan puhelimen vanhemman puhelimeen lähiverkon kautta."
   },
   "monitor_active": "Valvonta käynnissä",

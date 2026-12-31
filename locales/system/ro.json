@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "Camera foto este folosită pentru a-i arăta părintelui bebelușul și pentru a citi codul QR.",
-    "NSMicrophoneUsageDescription": "Microfonul este folosit pentru ca părintele să audă ce se întâmplă în camera bebelușului.",
+    "NSMicrophoneUsageDescription": "Microfonul este folosit pentru ca părintele să audă ce se întâmplă în camera bebelușului. Este folosit și pentru a vorbi cu bebelușul de pe celălalt telefon.",
     "NSLocalNetworkUsageDescription": "Ninnolo folosește rețeaua locală pentru a conecta telefonul bebelușului la telefonul părintelui."
   },
   "monitor_active": "Monitorizare activă",

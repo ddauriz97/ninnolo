@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Sensitivity } from './core/noise';
+import { Platform } from 'react-native';
+import { Song } from './core/room';
 import { RecordMode } from './core/rtc';
 
 export interface Settings {
@@ -19,6 +21,20 @@ export interface Settings {
   /** Copia da sola i rumori registrati sul telefono del genitore. */
   copyClips: boolean;
   keepDays: '1' | '7' | '30';
+  /** Notifica per ogni rumore, anche sull'orologio. */
+  notice: boolean;
+  /** Un rumore che non sembra pianto: avvisa sempre, o solo se è forte. */
+  notCry: 'always' | 'loud';
+  /** Avvisa se il bimbo si muove in silenzio. */
+  onMove: boolean;
+  /** La ninna nanna scelta dal genitore. */
+  song: Song;
+  songMin: '10' | '20' | '40';
+  autoSong: boolean;
+  /** La registrazione della voce su questo telefono; vuota se non c'è. */
+  voiceId: string;
+  /** La registrazione arrivata dal genitore. */
+  roomVoice: string;
 }
 
 const DEFAULTS: Settings = {
@@ -33,6 +49,15 @@ const DEFAULTS: Settings = {
   record: 'clip',
   copyClips: true,
   keepDays: '7',
+  // Su iPhone suonerebbe sopra l'ascolto: la accende chi la vuole sull'orologio.
+  notice: Platform.OS === 'android',
+  notCry: 'always',
+  onMove: false,
+  song: 'brahms',
+  songMin: '20',
+  autoSong: false,
+  voiceId: '',
+  roomVoice: '',
 };
 
 let current = DEFAULTS;

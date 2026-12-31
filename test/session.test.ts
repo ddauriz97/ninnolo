@@ -5,6 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { BabySession } from '../src/core/baby';
 import { ParentSession } from '../src/core/parent';
 import { SessionLog } from '../src/core/log';
+import { VoiceReceiver } from '../src/core/room';
 import { Rtc } from '../src/core/rtc';
 import { Pairing, newKey } from '../src/core/protocol';
 
@@ -44,6 +45,12 @@ async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
   const mic = fakeMic();
   const files = new Map<string, Buffer>();
   const commands: any[] = [];
+  const said: string[] = [];
+  const heard = { bytes: Buffer.alloc(0), id: '' };
+  const voice = new VoiceReceiver({
+    write: (o, d) => (heard.bytes = Buffer.concat([heard.bytes.subarray(0, o), Buffer.from(d, 'base64')])),
+    done: (id) => (heard.id = id),
+  });
   let noisy = false;
   const log = new SessionLog('s' + Math.random().toString(36).slice(2), Date.now());
   const s = new BabySession({
@@ -52,6 +59,7 @@ async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
     onCommand: (c) => commands.push(c), onLevel: (v) => (noisy = v),
     rtc, key, stream: mic.stream, now: Date.now, zeroMeansDead,
     battery: () => ({ level: 0.8, charging: true }), onChange: () => {},
+    onSay: (d) => said.push(d), onVoice: (m) => voice.handle(m),
   });
   await s.start();
   const socks = new Set<net.Socket>();
@@ -70,16 +78,17 @@ async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
     (s as any).anchor.forEach((p: any) => p.close());
   };
   cleanup.push(kill);
-  return { s, mic, log, files, commands, isNoisy: () => noisy, kill, port: (server.address() as net.AddressInfo).port, stopTicks: () => clearInterval(h) };
+  return { said, heard, s, mic, log, files, commands, isNoisy: () => noisy, kill, port: (server.address() as net.AddressInfo).port, stopTicks: () => clearInterval(h) };
 }
 
-function parent(pairing: Pairing, id = 'g1') {
+function parent(pairing: Pairing, id = 'g1', recorded?: Buffer) {
   const got = new Map<string, Buffer>();
   const s = new ParentSession({
     onHeartbeat: () => {}, onLog: () => {}, onProgress: () => {},
     write: (seg, o, d) => got.set(seg.id, Buffer.concat([(got.get(seg.id) ?? Buffer.alloc(0)).subarray(0, o), Buffer.from(d, 'base64')])),
     rtc, pairing, id, name: 'Papà ❤', now: Date.now,
     connect: (host, port) => net.connect({ host, port }) as any, onChange: () => {},
+    readVoice: (o, n) => recorded?.subarray(o, o + n).toString('base64') ?? null,
   });
   // Stessa regola dell'allarme nativo: 10 secondi senza battito.
   const p = { s, got, lastBeat: Date.now(), beats: 0 };
@@ -303,3 +312,22 @@ it('comandi: arrivano solo quelli validi', async () => {
   await sleep(500);
   expect(b.commands).toEqual([{ t: 'zoom', v: 3 }, { t: 'rec', v: 'full' }, { t: 'cut' }]);
 }, 20000);
+
+it('voce: il genitore parla in diretta e manda la sua registrazione', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  const recorded = Buffer.from(Uint8Array.from({ length: 300_000 }, (_, i) => (i * 13) & 255));
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] }, 'g1', recorded);
+  await until(() => p.beats > 0, 15000, 'collegamento');
+  // Il canale dei filmati si apre insieme al battito, a volte un attimo dopo.
+  await until(() => {
+    p.s.say('AAAA');
+    return b.said.length > 0;
+  }, 5000, 'voce in diretta');
+  expect(b.said[0]).toBe('AAAA');
+  p.s.voice.start('v1', recorded.length);
+  await until(() => b.heard.id === 'v1', 10000, 'registrazione');
+  expect(b.heard.bytes.equals(recorded)).toBe(true);
+  p.s.command({ t: 'lull', v: 'voice', min: 20 });
+  await until(() => b.commands.some((c) => c.t === 'lull'), 5000, 'comando');
+}, 40000);

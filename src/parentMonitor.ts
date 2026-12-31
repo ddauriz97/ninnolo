@@ -1,14 +1,16 @@
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import guardia from '../modules/guardia';
 import { LogData, Segment, awaitsClip } from './core/log';
-import { NoiseDetector, Sensitivity } from './core/noise';
+import { NoiseDetector, Sensitivity, THRESHOLD_DB, toDb } from './core/noise';
 import { ParentSession, ParentState, VideoState } from './core/parent';
 import { decodePairing } from './core/protocol';
-import { RecordMode, RecordState } from './core/rtc';
+import { MAX_VOICE, MotionDetector, Song } from './core/room';
+import { CRY, RecordMode, RecordState } from './core/rtc';
 import { LevelFeed } from './feed';
-import { t } from './i18n';
+import { clock, t } from './i18n';
 import { cleanSessions, isLocal, saveSession, writeChunk } from './recordings';
-import { getSettings, settingsReady } from './settings';
+import { getSettings, setSetting, settingsReady } from './settings';
+import { readVoice, voiceSize, writeVoice } from './sounds';
 import { connectTcp, deviceId, rtc, savePairing } from './platform';
 
 const SNOOZE_MS = 60000;
@@ -20,6 +22,9 @@ const LAST_CLIP_MS = 30000;
 const LAST_LINK_MS = 15000;
 /** Il rumore è finito dopo questo silenzio: un pianto ha le sue pause. */
 const NOISE_TAIL_MS = 5000;
+/** Un pianto ha le sue pause: per tanto così lo si considera ancora in corso. */
+const CRY_TAIL_MS = 6000;
+const now = () => Date.now();
 const NEVER_MS = 24 * 3600 * 1000;
 
 export interface ParentView {
@@ -42,6 +47,16 @@ export interface ParentView {
   lastLoss: { at: number; seconds: number } | null;
   /** Inizio del rumore in corso; zero se non c'è. */
   noiseSince: number;
+  /** Il rumore in corso sembra pianto; null se la stanza non lo sa riconoscere. */
+  cry: boolean | null;
+  /** Il bimbo si muove senza far rumore (solo se lo si è chiesto). */
+  moving: boolean;
+  /** Falso se l'app nella stanza è vecchia: niente voce, ninna nanna e luce. */
+  tools: boolean;
+  lull: Song | null;
+  light: boolean | null;
+  /** La registrazione della voce sta andando nella stanza. */
+  voiceSending: boolean;
   video: VideoState;
   videoTrack: any;
   record: RecordState;
@@ -65,6 +80,15 @@ export interface ParentControls {
   setVibrate(v: boolean): void;
   setSensitivity(s: Sensitivity): void;
   setRecord(mode: RecordMode): void;
+  setLight(on: boolean): void;
+  sing(): void;
+  hush(): void;
+  /** Le scelte sulla ninna nanna sono cambiate. */
+  syncSong(): void;
+  /** Parla nella stanza finché non si richiama con false. Falso se il microfono non si può usare. */
+  talk(on: boolean): Promise<boolean>;
+  /** Registra la propria voce per la ninna nanna. */
+  recordVoice(on: boolean): Promise<boolean>;
   /** Porta un filmato su questo telefono; falso se non è più disponibile. */
   fetch(s: Segment): Promise<boolean>;
 }
@@ -110,6 +134,14 @@ export async function startParent(
   let noiseSince = 0;
   let noiseUntil = 0;
   let lastLoss: ParentView['lastLoss'] = null;
+  const motion = new MotionDetector();
+  /** Ultimo istante in cui il rumore sembrava pianto. */
+  let cryAt = 0;
+  /** Un rumore che per ora non merita un avviso: si decide mentre dura. */
+  let pending = false;
+  let talking = false;
+  /** Pezzi della registrazione in corso; null se non si registra. */
+  let voiceBytes: number | null = null;
 
   const session = new ParentSession({
     rtc,
@@ -125,6 +157,7 @@ export async function startParent(
       following?.(s.id, fraction);
     },
     onLog: () => copyClips(),
+    readVoice,
     onChange: () => {
       const hb = session.heartbeat;
       onView({
@@ -142,6 +175,12 @@ export async function startParent(
         lostAt: lastLive,
         lastLoss,
         noiseSince,
+        cry: !hb || hb.cry < 0 ? null : now() - cryAt < CRY_TAIL_MS,
+        moving: getSettings().onMove && !noiseSince && now() - motion.lastAt < 5000,
+        tools: hb?.tools ?? false,
+        lull: hb?.lull ?? null,
+        light: hb?.light ?? null,
+        voiceSending: session.voice.busy,
         video: session.video,
         videoTrack: session.videoTrack,
         record: hb?.record ?? 'no',
@@ -193,6 +232,38 @@ export async function startParent(
     save();
   };
 
+  /** Avvisa secondo le scelte: vibrazione, e notifica se l'app non è davanti. */
+  const warn = (title: 'noticeCry' | 'noticeTitle' | 'noticeMove') => {
+    if (vibrate) guardia.buzz();
+    if (getSettings().notice && AppState.currentState !== 'active')
+      guardia.notice(t('noticeSetting'), t(title), t('noticeBody', { time: clock(now()) }));
+  };
+  const syncSong = () => {
+    const { song, songMin, autoSong } = getSettings();
+    session.command({ t: 'auto', v: autoSong ? song : null, min: Number(songMin) });
+    sendVoice();
+  };
+  /** La stanza deve avere la registrazione prima che serva. */
+  const sendVoice = () => {
+    const { song, voiceId } = getSettings();
+    const hb = session.heartbeat;
+    if (song !== 'voice' || !voiceId || !hb?.tools || hb.voice === voiceId) return;
+    const size = voiceSize('mia');
+    if (size) session.voice.start(voiceId, Math.min(size, MAX_VOICE));
+  };
+  /** Mentre si parla non si ascolta: la propria voce tornerebbe indietro. */
+  const applyMuted = () => session.setMuted(muted || talking || voiceBytes !== null);
+  const microphone = async (): Promise<boolean> => {
+    if (Platform.OS === 'android') {
+      const ok = await PermissionsAndroid.request('android.permission.RECORD_AUDIO').catch(() => 'denied');
+      if (ok !== 'granted') return false;
+    } else {
+      const { requestMicrophonePermissionsAsync } = await import('expo-camera').then((m) => m.Camera);
+      if (!(await requestMicrophonePermissionsAsync().catch(() => ({ granted: false }))).granted) return false;
+    }
+    return true;
+  };
+
   let sentSensitivity = false;
   const onTick = () => {
     session.tick();
@@ -228,6 +299,7 @@ export async function startParent(
     if (!sentSensitivity) {
       sentSensitivity = true;
       session.command({ t: 'sens', v: noise.sensitivity });
+      syncSong();
     }
 
     if (!lastLive) {
@@ -244,23 +316,74 @@ export async function startParent(
     guardia.beat();
 
     const hb = session.heartbeat!;
+    if (hb.cry >= CRY) cryAt = now;
     if (noise.push(hb.level, now)) {
       noiseSince ||= now;
-      if (vibrate) guardia.buzz();
+      pending = true;
     }
     if (noise.isLoud(hb.level)) noiseUntil = now + NOISE_TAIL_MS;
-    if (now > noiseUntil) noiseSince = 0;
+    if (now > noiseUntil) {
+      noiseSince = 0;
+      pending = false;
+    }
+    const cry = now - cryAt < CRY_TAIL_MS;
+    // Il riconoscimento può sbagliare: un rumore forte avvisa sempre, e senza riconoscimento avvisa ogni rumore.
+    if (pending && (getSettings().notCry === 'always' || hb.cry < 0 || cry || toDb(hb.level) >= THRESHOLD_DB.bassa)) {
+      pending = false;
+      warn(cry ? 'noticeCry' : 'noticeTitle');
+    }
+    if (motion.push(hb.move, now) && getSettings().onMove && !noiseSince) warn('noticeMove');
+    if (ticks % 4 === 0) sendVoice();
     const low = hb.battery >= 0 && hb.battery <= LOW_BATTERY && !hb.charging;
     if (low && !batteryWarned) guardia.buzz();
     batteryWarned = low;
   };
 
   guardia.start('parent', t('parentActive'), t('parentActiveHint'));
-  session.setMuted(muted);
+  applyMuted();
   // A schermo spento il video si ferma da solo: risparmia batteria su entrambi.
   session.setWatching(AppState.currentState === 'active');
+  const stopMic = () => {
+    guardia.capture(false);
+    // Meno di un secondo è un tocco per sbaglio, non una registrazione.
+    if (voiceBytes !== null) setSetting('voiceId', voiceBytes > 32000 ? `v${now()}` : '');
+    talking = false;
+    voiceBytes = null;
+    applyMuted();
+    sendVoice();
+  };
+  /** Il pulsante si può lasciare prima che il microfono sia pronto. */
+  let wanted = 0;
+  const startMic = async (what: 'talk' | 'voice') => {
+    const mine = ++wanted;
+    if (!(await microphone())) return false;
+    if (mine !== wanted) return true;
+    if (what === 'voice') {
+      session.voice.cancel();
+      setSetting('voiceId', '');
+    }
+    talking = what === 'talk';
+    voiceBytes = what === 'voice' ? 0 : null;
+    applyMuted();
+    if (guardia.capture(true)) return true;
+    stopMic();
+    return false;
+  };
   const subs = [
-    AppState.addEventListener('change', (s) => session.setWatching(phase === 'listening' && s === 'active')),
+    AppState.addEventListener('change', (s) => {
+      session.setWatching(phase === 'listening' && s === 'active');
+      if (s === 'active') guardia.clearNotice();
+      // Bloccando il telefono mentre si parla, il pulsante non si rilascia più da solo.
+      else if (talking || voiceBytes !== null) stopMic();
+    }),
+    guardia.addListener('onCapture', (e) => {
+      if (talking) session.say(e.pcm);
+      else if (voiceBytes !== null) {
+        if (voiceBytes + 3200 > MAX_VOICE) return stopMic();
+        writeVoice('mia', voiceBytes, e.pcm);
+        voiceBytes += (e.pcm.length / 4) * 3 - (e.pcm.endsWith('==') ? 2 : e.pcm.endsWith('=') ? 1 : 0);
+      }
+    }),
     guardia.addListener('onTick', onTick),
     guardia.addListener('onAlarm', (e) => {
       alarm = e.active;
@@ -269,6 +392,9 @@ export async function startParent(
 
   return {
     stop() {
+      wanted++;
+      guardia.capture(false);
+      guardia.clearNotice();
       subs.forEach((s) => s.remove());
       session.stop();
       guardia.stop();
@@ -313,7 +439,7 @@ export async function startParent(
     },
     setMuted(v) {
       muted = v;
-      session.setMuted(v);
+      applyMuted();
     },
     setVibrate: (v) => {
       vibrate = v;
@@ -323,6 +449,25 @@ export async function startParent(
       sentSensitivity = false;
     },
     setRecord: (v) => session.command({ t: 'rec', v }),
+    setLight: (on) => session.command({ t: 'light', on }),
+    sing() {
+      const { song, songMin } = getSettings();
+      session.command({ t: 'lull', v: song, min: Number(songMin) });
+    },
+    hush: () => session.command({ t: 'hush' }),
+    syncSong,
+    async talk(on) {
+      if (on) return startMic('talk');
+      wanted++;
+      if (talking) stopMic();
+      return true;
+    },
+    async recordVoice(on) {
+      if (on) return startMic('voice');
+      wanted++;
+      if (voiceBytes !== null) stopMic();
+      return true;
+    },
     async fetch(s) {
       const log = session.log.data;
       if (!log) return false;

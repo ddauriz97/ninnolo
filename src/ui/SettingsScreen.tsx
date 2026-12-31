@@ -7,7 +7,7 @@ import { version } from '../version';
 import { Back, Bar, Button, Head, List, Options, Page, Row, Sheet, T } from './kit';
 import { useBack } from './useBack';
 
-type Pick = 'sound' | 'alarmAfter' | 'stopAfter' | 'silent' | 'record' | 'copyClips' | 'keepDays' | 'theme';
+type Pick = 'sound' | 'alarmAfter' | 'stopAfter' | 'silent' | 'notice' | 'record' | 'copyClips' | 'keepDays' | 'theme';
 
 export const KEEP: Record<Settings['keepDays'], TextKey> = { '1': 'oneDay', '7': 'sevenDays', '30': 'thirtyDays' };
 
@@ -29,6 +29,7 @@ const CHOICES: Record<Pick, { title: TextKey; hint?: TextKey; options: Record<st
     options: { '0': 'afterNow', '60': 'after1min', '120': 'after2min', '300': 'after5min' },
   },
   silent: { title: 'whenSilent', hint: 'whenSilentHint', options: { ring: 'silentRing', buzz: 'silentBuzz' } },
+  notice: { title: 'noticeSetting', hint: 'noticeSettingHint', options: { si: 'yes', no: 'no' } },
   record: { title: 'record', options: { no: 'recordNo', clip: 'recordNoises', full: 'recordAll' } },
   copyClips: { title: 'copyNoises', options: { si: 'copyAlways', no: 'copyOnOpen' } },
   keepDays: { title: 'deleteAfter', options: KEEP },
@@ -56,12 +57,12 @@ export function SettingsScreen(p: { onExit: () => void; onGuide: () => void; onI
   }, []);
   useBack(p.onExit);
 
-  const valueOf = (k: Pick) => (k === 'copyClips' ? (v.copyClips ? 'si' : 'no') : String(v[k]));
+  const valueOf = (k: Pick) => (typeof v[k] === 'boolean' ? (v[k] ? 'si' : 'no') : String(v[k]));
   const row = (k: Pick) => (
     <Row label={t(CHOICES[k].title)} value={t(CHOICES[k].options[valueOf(k)]!)} onPress={() => setOpen(k)} />
   );
   const choose = (k: Pick, x: string) => {
-    if (k === 'copyClips') return setSetting(k, x === 'si');
+    if (k === 'copyClips' || k === 'notice') return setSetting(k, x === 'si');
     setSetting(k, x as never);
     if (k !== 'sound') return;
     guardia.setSound(x as Settings['sound']);
@@ -87,6 +88,7 @@ export function SettingsScreen(p: { onExit: () => void; onGuide: () => void; onI
               {row('stopAfter')}
               {/* iOS non dice alle app se il telefono è in silenzioso: lì l'allarme suona sempre. */}
               {Platform.OS === 'android' && row('silent')}
+              {row('notice')}
             </List>
           </View>
           <TestAlarm volume={volume} />

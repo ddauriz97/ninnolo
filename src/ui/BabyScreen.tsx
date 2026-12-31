@@ -43,8 +43,11 @@ function Awake() {
   return null;
 }
 
-/** Schermo nero al minimo: il video continua senza illuminare la stanza. */
-function Dark({ onWake }: { onWake: () => void }) {
+/** La luce notturna è calda: disturba meno il sonno. */
+const LIGHT = '#F2A25C';
+
+/** Schermo nero al minimo: il video continua senza illuminare la stanza. Con `lit` fa da luce notturna. */
+function Dark({ lit, onWake }: { lit: boolean; onWake: () => void }) {
   const [hint, setHint] = useState(true);
   useKeepAwake();
   useEffect(() => {
@@ -57,7 +60,7 @@ function Dark({ onWake }: { onWake: () => void }) {
     Brightness.getBrightnessAsync()
       .then((b) => {
         before = b;
-        return gone ? undefined : Brightness.setBrightnessAsync(0);
+        return gone ? undefined : Brightness.setBrightnessAsync(lit ? 0.8 : 0);
       })
       .then(() => gone && restore())
       .catch(() => {});
@@ -77,11 +80,11 @@ function Dark({ onWake }: { onWake: () => void }) {
         accessibilityRole="button"
         accessibilityLabel={t('wakeScreen')}
         onPress={onWake}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: lit ? LIGHT : undefined }}
       >
         {hint && (
-          <T v="soft" style={{ textAlign: 'center' }}>
-            {t('darkHint')}
+          <T v="soft" style={{ textAlign: 'center', ...(lit && { color: '#3A1C05' }) }}>
+            {t(lit ? 'darkLight' : 'darkHint')}
           </T>
         )}
       </Pressable>
@@ -170,7 +173,13 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
     else confirmExit();
   });
 
-  const dims = step === 'room' && heard && video && !darkened && !asking && !leaving && !sheet;
+  const lit = !!view?.light;
+  useEffect(() => {
+    // Accesa da lontano: il telefono deve illuminare subito, senza che nessuno lo tocchi.
+    if (lit && !asking && !leaving) setDarkened(true);
+  }, [lit]);
+
+  const dims = step === 'room' && heard && (video || lit) && !darkened && !asking && !leaving && !sheet;
   useEffect(() => {
     if (!dims) return;
     const timer = setTimeout(() => setDarkened(true), DARK_AFTER_MS);
@@ -208,7 +217,7 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
     );
   }
 
-  if (darkened) return <Dark onWake={() => setDarkened(false)} />;
+  if (darkened) return <Dark key={String(lit)} lit={lit} onWake={() => setDarkened(false)} />;
 
   const camera = view?.camera;
   const picture = video ? (
@@ -382,7 +391,7 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
       }
       left={
         <>
-          {(!heard || video) && <Awake />}
+          {(!heard || video || lit) && <Awake />}
           <Head
             title={!heard ? t('nobodyListening') : connected === 1 ? t('onePhoneListening') : t('phonesListening', { count: connected })}
           >
@@ -390,6 +399,14 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
           </Head>
           {battery !== null && view!.battery <= LOW_BATTERY && !view!.charging && (
             <Status tone="outline" title={t('batteryLow', { battery })} detail={t('plugIn')} />
+          )}
+          {view?.talking && <Status title={t('voiceOn')} detail={t('fromOther')} />}
+          {view?.lull && (
+            <Status title={t('lullaby')} detail={t('fromOther')}>
+              <View style={{ marginTop: 12 }}>
+                <Button plain label={t('lullStop')} onPress={() => controls.current?.hush()} />
+              </View>
+            </Status>
           )}
           {problems}
         </>
@@ -413,6 +430,11 @@ export function BabyScreen({ onExit }: { onExit: () => void }) {
                 onPress={() => setSheet('record')}
               />
             )}
+            <Row
+              label={t('lightOn')}
+              value={t(lit ? 'yes' : 'no')}
+              onPress={() => controls.current?.setLight(!lit)}
+            />
             <Row label={t('transmit')} value={t(video ? 'transmitVideo' : 'transmitAudio')} onPress={() => setSheet('transmit')} />
           </List>
           {view?.record === 'unable' && (

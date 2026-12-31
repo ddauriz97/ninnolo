@@ -23,6 +23,13 @@ finché non hai completato le prove in fondo a questa pagina.
    solo con **Solo audio**; con il video va lasciato sbloccato, perché Android e iOS spengono la
    fotocamera a schermo bloccato. Dopo 30 secondi senza tocchi lo schermo diventa nero da solo.
 
+Sotto il video ci sono tre comandi per la stanza:
+
+- **Parla**: si tiene premuto e il bimbo ti sente.
+- **Ninna nanna**: Brahms, un fruscio o la tua voce registrata, per 10, 20 o 40 minuti. Può partire da sola quando
+  piange. L'avviso arriva sempre: la musica del telefono non conta come rumore, un pianto sopra la musica sì.
+- **Luce**: lo schermo del telefono nella stanza fa da lucina arancione. Serve Ninnolo aperta sullo schermo.
+
 **Togli l'audio** silenzia la stanza sul telefono del genitore: con il rumore vibra, e l'allarme suona
 comunque.
 
@@ -35,6 +42,16 @@ qualcuno chiude l'app in camera. Se invece si tocca **Ferma** nella stanza, l'al
 
 **Smetti** e **Ferma** si tengono premuti; con un tocco breve chiedono conferma. L'app segue la rotazione del telefono
 e ha un aspetto chiaro e uno scuro. In fondo alla schermata iniziale c'è la versione.
+
+## Pianto, movimento e notifiche
+
+- Con un Android nella stanza, Ninnolo prova a distinguere il **pianto** dagli altri rumori. All'inizio avvisa comunque
+  per tutti; in **Regola** si può scegliere di ignorare quelli lievi che non sembrano pianto. Un rumore forte avvisa
+  sempre. Su 40 pianti registrati ne riconosce 39, e scambia per pianto 2 rumori su 200 (un gatto e una porta): bene, ma
+  non è una garanzia.
+- **Se si muove in silenzio** avvisa quando l'immagine cambia senza rumori. È spento all'inizio; serve un po' di luce.
+- **Notifica per ogni rumore** serve per l'orologio, se mostra le notifiche del telefono. Sul telefono Android non
+  suona, perché lo fa già l'ascolto. Su iPhone è spenta all'inizio.
 
 ## La notte, le registrazioni e lo zoom
 
@@ -104,6 +121,12 @@ Per ogni coppia: Android/Android, iPhone/iPhone, iPhone in camera con Android al
 - [ ] Registrazione completa per 2 ore con il telefono in carica: temperatura e spazio occupato
 - [ ] **Ferma** nella stanza con il genitore in ascolto: conto alla rovescia di 2 minuti, poi l'allarme
 - [ ] Smettere dal telefono del genitore subito dopo un rumore: l'ultimo filmato c'è su tutti e due i telefoni
+- [ ] **Parla**: la voce si sente nella stanza, senza fischi, e l'ascolto riprende appena si lascia
+- [ ] Ninna nanna per 20 minuti: volume giusto, nessun avviso per la musica, avviso se il bimbo piange
+- [ ] Voce registrata su ciascun tipo di telefono e suonata nella stanza
+- [ ] Luce accesa e spenta da lontano, con il telefono nella stanza oscurato
+- [ ] Notifica sull'orologio a telefono bloccato
+- [ ] **Se si muove in silenzio** al buio con la lucina: niente avvisi a vuoto
 - [ ] Un respiro o un lamento leggero si sente dall'altra stanza
 - [ ] Allarme udibile con suoneria silenziosa e Non disturbare
 
@@ -119,6 +142,10 @@ modelli chiudono le app in background.
 - `src/core`: protocollo, collegamento e controlli. Non dipende da React Native.
 - `src/core/code.ts`: abbinamento con 8 cifre. Usa CPace, così chi ascolta la Wi-Fi non può provare tutti i
   codici; dopo 5 errori il codice cambia. La ricerca copre la rete /24 del telefono.
+- `src/core/room.ts`: suoni nella stanza. `EchoGuard` toglie dal microfono la musica che il telefono sta suonando.
+- `modules/guardia/android/src/main/assets/yamnet.tflite`: il modello che riconosce il pianto,
+  [YAMNet](https://ai.google.dev/edge/mediapipe/solutions/audio/audio_classifier) di Google, licenza Apache 2.0.
+- `tools/suoni.py`: genera la ninna nanna e il fruscio in `assets/sounds`.
 - `modules/guardia`: servizio in background, allarme e ricerca sulla rete, in Kotlin e Swift. L'allarme è nativo e suona
   se JavaScript smette di dare il battito: su Android i timer JS si fermano a schermo spento.
 - `locales`: le traduzioni. L'app usa la prima lingua del telefono che conosce, altrimenti l'inglese. I testi delle

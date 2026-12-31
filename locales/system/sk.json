@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "Kamera slúži na to, aby rodič videl bábätko, a na načítanie QR kódu.",
-    "NSMicrophoneUsageDescription": "Mikrofón slúži na to, aby rodič počul izbu bábätka.",
+    "NSMicrophoneUsageDescription": "Mikrofón slúži na to, aby rodič počul izbu bábätka. Slúži aj na hovorenie s bábätkom z druhého telefónu.",
     "NSLocalNetworkUsageDescription": "Ninnolo používa lokálnu sieť na prepojenie telefónu pri bábätku s telefónom rodiča."
   },
   "monitor_active": "Pestúnka je zapnutá",

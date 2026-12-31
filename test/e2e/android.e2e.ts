@@ -128,6 +128,27 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     await until(() => p.heartbeat!.zoom === 3 && p.heartbeat!.record === 'full', 5000, 'comandi');
     await sleep(3000);
     shot('bimbo-zoom');
+    // Comandi dalla stanza accanto: luce, ninna nanna, voce.
+    expect(p.heartbeat!.tools).toBe(true);
+    console.log('pianto', p.heartbeat!.cry, 'movimento', p.heartbeat!.move);
+    expect(p.heartbeat!.cry).toBeGreaterThanOrEqual(0);
+    p.command({ t: 'light', on: true });
+    await until(() => p.heartbeat!.light === true, 5000, 'luce');
+    await sleep(1500);
+    shot('bimbo-luce');
+    p.command({ t: 'light', on: false });
+    p.command({ t: 'lull', v: 'brahms', min: 10 });
+    await until(() => p.heartbeat!.lull === 'brahms', 5000, 'ninna nanna');
+    for (let i = 0; i < 20; i++) {
+      p.say(Buffer.alloc(3200, 7).toString('base64'));
+      await sleep(100);
+    }
+    console.log('livello con la musica', p.heartbeat!.level);
+    const playing = sh('dumpsys audio | grep -i "state:started" | head -5');
+    console.log('suoni:', playing);
+    expect(playing).toContain('USAGE_MEDIA');
+    p.command({ t: 'hush' });
+    await until(() => p.heartbeat!.lull === null, 5000, 'fine della ninna nanna');
     await sleep(9000);
     expect(p.video).toBe('live');
     // Cambiando modalità il file continuo si chiude ed entra nell'elenco.
@@ -223,12 +244,23 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
   log.addSegment({ id: 'clip-1', kind: 'clip', start: 33000, end: 33000 + 12000, bytes: clip.length, video: true });
   log.addSegment({ id: 'clip-2', kind: 'clip', start: 95000, end: 95000 + 12000, bytes: clip.length, video: true });
   let zoom = 1;
+  let light = false;
+  let lull: 'brahms' | null = null;
+  const said: string[] = [];
   const b = new BabySession({
     rtc, key: pairing.key, stream: new W.MediaStream([track]), now: Date.now, zeroMeansDead: false,
     battery: () => ({ level: 0.6, charging: true }), onChange: () => {}, log,
     read: (_, o, len) => clip.subarray(o, o + len).toString('base64'),
-    fineLevels: () => [0.5 + Math.random(), 0.5 + Math.random()], status: () => ({ zoom, record: 'clip' }),
-    onCommand: (c) => { if (c.t === 'zoom') zoom = c.v; }, onLevel: () => {},
+    fineLevels: () => [0.5 + Math.random(), 0.5 + Math.random()], status: () => ({
+      zoom, record: 'clip', tools: true, light, lull, voice: '', cry: amp > 0.1 ? 0.8 : 0, move: 0,
+    }),
+    onCommand: (c) => {
+      if (c.t === 'zoom') zoom = c.v;
+      if (c.t === 'light') light = c.on;
+      if (c.t === 'lull') lull = 'brahms';
+      if (c.t === 'hush') lull = null;
+    },
+    onSay: (d) => said.push(d), onLevel: () => {},
   });
   await b.start();
   await b.setCamera(video);
@@ -265,6 +297,24 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await tap('Regola');
     shot('regola');
     await tap('Fatto');
+    await tap('Luce');
+    await until(() => light, 5000, 'comando luce');
+    await tap('Ninna nanna');
+    await sleep(500);
+    shot('ninna-nanna');
+    await tap('Avvia nella stanza', true);
+    await until(() => lull === 'brahms', 5000, 'comando ninna nanna');
+    await back();
+    let talk: [number, number] | null = null;
+    await until(() => !!(talk = find('Parla')), 30000, 'trovare Parla');
+    sh(`input swipe ${talk![0]} ${talk![1]} ${talk![0]} ${talk![1]} 3000`);
+    console.log('pezzi di voce:', said.length);
+    expect(said.length).toBeGreaterThan(5);
+    const after = said.length;
+    await sleep(1500);
+    // Lasciato il pulsante il microfono è spento: al massimo arriva l'ultimo pezzo.
+    expect(said.length - after).toBeLessThan(4);
+    shot('comandi');
     await tap(find('Stanotte') ? 'Stanotte' : 'Oggi');
     await sleep(1000);
     shot('stanotte');
@@ -276,8 +326,13 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     shot('di-nuovo-diretta');
     // Schermo bloccato: il collegamento deve reggere.
     sh('input keyevent 26');
-    await sleep(20000);
+    await sleep(15000);
     expect(b.listeners.some((l) => l.connected)).toBe(true);
+    // Un pianto a telefono bloccato arriva anche come notifica, quella che va all'orologio.
+    amp = 0.4;
+    await until(() => sh('dumpsys notification --noredact').includes('Dalla stanza sembra pianto'), 15000, 'notifica');
+    amp = 0.002;
+    await sleep(3000);
     sh('input keyevent 26; wm dismiss-keyguard');
     await sleep(2000);
     const alarm = () => sh('dumpsys audio | grep -i "USAGE_ALARM" | head -3');

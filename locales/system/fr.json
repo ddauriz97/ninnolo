@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "L’appareil photo sert à montrer le bébé aux parents et à lire le code QR.",
-    "NSMicrophoneUsageDescription": "Le micro sert à faire entendre la chambre du bébé aux parents.",
+    "NSMicrophoneUsageDescription": "Le micro sert à faire entendre la chambre du bébé aux parents. Il sert aussi à parler au bébé depuis l’autre téléphone.",
     "NSLocalNetworkUsageDescription": "Ninnolo utilise le réseau local pour connecter le téléphone du bébé à celui des parents."
   },
   "monitor_active": "Babyphone actif",

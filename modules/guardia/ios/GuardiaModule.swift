@@ -6,17 +6,21 @@ import UIKit
 public class GuardiaModule: Module {
   public func definition() -> ModuleDefinition {
     Name("Guardia")
-    Events("onTick", "onAlarm", "onSegment")
+    Events("onTick", "onAlarm", "onSegment", "onCapture")
 
     OnCreate {
       Lens.shared.register()
       Watchdog.shared.onTick = { [weak self] in self?.sendEvent("onTick", [:]) }
+      Voice.shared.onCapture = { [weak self] pcm, level in
+        self?.sendEvent("onCapture", ["pcm": pcm, "level": level])
+      }
       Watchdog.shared.onAlarm = { [weak self] active in
         self?.sendEvent("onAlarm", ["active": active])
       }
     }
 
     OnDestroy {
+      Voice.shared.onCapture = nil
       Watchdog.shared.onTick = nil
       Watchdog.shared.onAlarm = nil
     }
@@ -25,7 +29,10 @@ public class GuardiaModule: Module {
     Function("start") { (role: String, _: String, _: String) in
       Watchdog.shared.start(role: role)
     }
-    Function("stop") { Watchdog.shared.stop() }
+    Function("stop") {
+      Voice.shared.stop()
+      Watchdog.shared.stop()
+    }
     Function("arm") { (ms: Int) in Watchdog.shared.arm(seconds: Double(ms) / 1000) }
     Function("beat") { Watchdog.shared.beat() }
     Function("snooze") { (ms: Int) in Watchdog.shared.snooze(seconds: Double(ms) / 1000) }
@@ -33,6 +40,19 @@ public class GuardiaModule: Module {
     // iOS non dice alle app se l'interruttore del silenzioso è attivo: qui l'allarme suona sempre.
     Function("setFollowRinger") { (_: Bool) in }
     Function("testAlarm") { Watchdog.shared.test() }
+
+    Function("notice") { (_: String, title: String, text: String) in Watchdog.shared.notice(title, text) }
+    Function("clearNotice") { Watchdog.shared.clearNotice() }
+
+    Function("play") { (path: String, volume: Double) in Voice.shared.play(path, volume: volume) }
+    Function("setPlayVolume") { (volume: Double) in Voice.shared.setVolume(volume) }
+    Function("hush") { Voice.shared.hush() }
+    Function("say") { (pcm: String) in Voice.shared.say(pcm) }
+    Function("playLevel") { () -> Double in Voice.shared.level() }
+    Function("capture") { (on: Bool) -> Bool in Voice.shared.capture(on) }
+    // Il riconoscimento ha bisogno del microfono, che qui WebRTC non cede.
+    Function("cry") { () -> Double in -1 }
+    Function("motion") { () -> Double in Lens.shared.takeMotion() }
 
     // WebRTC su iPhone non dà accesso al microfono: per ora questo telefono non registra.
     Function("canRecord") { () -> Bool in false }

@@ -31,6 +31,9 @@ export function Night(p: {
   const sum = summary(log);
   const end = log.startedAt + log.levels.length * 1000;
   const whole = wholeOf(log);
+  const cries = log.events.filter((e) => e.cry).length;
+  /** Il telefono nella stanza sa riconoscere il pianto. */
+  const knows = log.events.some((e) => e.cry !== undefined);
   useBack(p.onExit);
   const film = (e: NoiseEvent) => {
     const all = log.segments.filter((s) => covers(s, e));
@@ -57,7 +60,8 @@ export function Night(p: {
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 26, rowGap: 12 }}>
             <Figure value={length(sum.quiet)} label={t('withoutNoise')} />
-            <Figure value={String(log.events.length)} label={t('noisesLabel')} />
+            {knows && <Figure value={String(cries)} label={t('criesLabel')} />}
+            <Figure value={String(log.events.length - (knows ? cries : 0))} label={t(knows ? 'otherNoises' : 'noisesLabel')} />
             <Figure value={length(sum.pause)} label={t('longestPause')} />
           </View>
           <View>
@@ -82,7 +86,7 @@ export function Night(p: {
                     {at}
                   </T>
                   <View style={{ flex: 1 }}>
-                    <T v="heading">{t(LOUDNESS[loudness(e.peak)])}</T>
+                    <T v="heading">{t(e.cry ? 'cryName' : LOUDNESS[loudness(e.peak)])}</T>
                     <T v="soft">{t('noiseDetail', { length: length((e.end - e.start) / 1000), film: t(where) })}</T>
                   </View>
                 </>
@@ -116,7 +120,7 @@ export function Night(p: {
             })}
           </View>
           {whole.length > 0 && <Whole log={log} live={p.live} onPlay={p.onPlay} />}
-          <T v="soft">{t('notSleep')}</T>
+          <T v="soft">{t(knows ? 'notSleepCry' : 'notSleep')}</T>
         </>
       }
       footer={

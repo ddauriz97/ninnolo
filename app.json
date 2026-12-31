@@ -16,7 +16,7 @@
         "UIBackgroundModes": [
           "audio"
         ],
-        "NSMicrophoneUsageDescription": "The microphone is used so the parent can hear the baby’s room.",
+        "NSMicrophoneUsageDescription": "The microphone is used so the parent can hear the baby’s room. It is also used to talk to the baby from the other phone.",
         "NSLocalNetworkUsageDescription": "Ninnolo uses the local network to connect the baby’s phone to the parent’s phone."
       }
     },
@@ -42,7 +42,7 @@
         "expo-camera",
         {
           "cameraPermission": "The camera is used to show the baby to the parent and to read the QR code.",
-          "microphonePermission": "The microphone is used so the parent can hear the baby’s room.",
+          "microphonePermission": "The microphone is used so the parent can hear the baby’s room. It is also used to talk to the baby from the other phone.",
           "recordAudioAndroid": true
         }
       ],

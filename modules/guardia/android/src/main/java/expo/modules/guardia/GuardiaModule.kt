@@ -23,11 +23,12 @@ class GuardiaModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("Guardia")
-    Events("onTick", "onAlarm", "onSegment")
+    Events("onTick", "onAlarm", "onSegment", "onCapture")
 
     OnCreate {
       Watchdog.onTick = { sendEvent("onTick", emptyMap<String, Any>()) }
       Watchdog.onAlarm = { active -> sendEvent("onAlarm", mapOf("active" to active)) }
+      Voice.onCapture = { pcm, level -> sendEvent("onCapture", mapOf("pcm" to pcm, "level" to level)) }
       Studio.onSegment = { s ->
         sendEvent(
           "onSegment",
@@ -45,17 +46,21 @@ class GuardiaModule : Module() {
 
     OnDestroy {
       Studio.onSegment = null
+      Voice.onCapture = null
       Watchdog.onTick = null
       Watchdog.onAlarm = null
     }
 
     Function("start") { role: String, title: String, text: String ->
       GuardiaService.start(context, role, title, text)
+      if (role == "baby") Ear.open(context)
       Watchdog.start(context)
     }
 
     Function("stop") {
       Watchdog.stop()
+      Voice.stop()
+      Ear.close()
       GuardiaService.stop(context)
     }
 
@@ -65,6 +70,20 @@ class GuardiaModule : Module() {
     Function("setSound") { name: String -> Watchdog.sound = name }
     Function("setFollowRinger") { on: Boolean -> Watchdog.followRinger = on }
     Function("testAlarm") { Watchdog.test(context) }
+
+    Function("notice") { channel: String, title: String, text: String ->
+      GuardiaService.notice(context, channel, title, text)
+    }
+    Function("clearNotice") { GuardiaService.clearNotice(context) }
+
+    Function("play") { path: String, volume: Double -> Voice.play(context, path, volume.toFloat()) }
+    Function("setPlayVolume") { volume: Double -> Voice.setVolume(volume.toFloat()) }
+    Function("hush") { Voice.hush() }
+    Function("say") { pcm: String -> Voice.say(context, pcm) }
+    Function("playLevel") { Voice.level() }
+    Function("capture") { on: Boolean -> Voice.capture(on) }
+    Function("cry") { Ear.score() }
+    Function("motion") { Studio.takeMotion() }
 
     Function("canRecord") { true }
     Function("record") { folder: String, mode: String, preMs: Int, postMs: Int ->

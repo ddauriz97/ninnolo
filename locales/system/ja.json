@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "カメラは、赤ちゃんの映像を親に見せるため、およびQRコードを読み取るために使用します。",
-    "NSMicrophoneUsageDescription": "マイクは、赤ちゃんの部屋の音を親が聞けるようにするために使用します。",
+    "NSMicrophoneUsageDescription": "マイクは、赤ちゃんの部屋の音を親が聞けるようにするために使用します。もう1台のスマホから赤ちゃんに話しかけるときにも使います。",
     "NSLocalNetworkUsageDescription": "Ninnoloは、赤ちゃん側のスマホと親側のスマホを接続するためにローカルネットワークを使用します。"
   },
   "monitor_active": "モニター動作中",

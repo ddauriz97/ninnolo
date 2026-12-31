@@ -1,17 +1,18 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { mediaDevices } from 'react-native-webrtc';
 import guardia from '../modules/guardia';
 import { Camera, CameraView } from './camera';
 import { BabySession } from './core/baby';
 import { CODE_PORT, CodeHost } from './core/code';
 import { SessionLog } from './core/log';
-import { Sensitivity } from './core/noise';
 import { encodePairing, isPrivateIPv4, newKey, randomId } from './core/protocol';
-import { RecordMode, RecordState } from './core/rtc';
+import { EchoGuard, Song, VoiceReceiver } from './core/room';
+import { CRY, RecordMode, RecordState } from './core/rtc';
 import { LevelFeed } from './feed';
 import { t } from './i18n';
 import { cleanSessions, nativePath, openSession, saveSession, segmentFile } from './recordings';
 import { getSettings, setSetting, settingsReady } from './settings';
+import { songPath, writeVoice } from './sounds';
 import { listenOn, listenTcp, rtc } from './platform';
 
 /** Quanto si registra prima e dopo un rumore. */
@@ -22,6 +23,12 @@ const MIN_FREE = 500 * 1024 * 1024;
 /** Tempo perché il genitore chieda un filmato appena chiuso; se non lo chiede, non lo vuole. */
 const HANDOVER_IDLE_MS = 6000;
 const HANDOVER_MAX_MS = 90000;
+/** Volume della ninna nanna; si abbassa da solo se coprirebbe la stanza. */
+const SONG_VOLUME = 0.5;
+/** Dopo una ninna nanna partita da sola se ne aspetta almeno così tanto per un'altra. */
+const AUTO_PAUSE_MS = 60000;
+/** Voce del genitore: per quanto si mostra dopo l'ultima parola. */
+const TALK_MS = 800;
 
 export interface BabyView {
   /** Null finché il telefono non è su una rete locale. */
@@ -33,6 +40,11 @@ export interface BabyView {
   charging: boolean;
   /** Consegna degli ultimi filmati prima di fermarsi, da 0 a 1; null se non è in corso. */
   handover: number | null;
+  /** Cosa suona adesso. */
+  lull: Song | null;
+  light: boolean;
+  /** Il genitore sta parlando. */
+  talking: boolean;
   micOk: boolean;
   camera: CameraView;
   listeners: { id: string; name: string; connected: boolean }[];
@@ -45,6 +57,9 @@ export interface BabyControls {
   setRecord(mode: RecordMode): void;
   /** Chiude gli ultimi filmati e aspetta che il genitore li copi. Falso se si annulla. */
   handOver(): Promise<boolean>;
+  setLight(on: boolean): void;
+  /** Ferma la ninna nanna. */
+  hush(): void;
   /** Annulla la consegna e continua a trasmettere. */
   keepGoing(): void;
 }
@@ -87,6 +102,56 @@ export async function startBaby(
     const log = new SessionLog(`s${randomId(9)}`, Date.now(), getSettings().sensitivity);
     const folder = openSession(log.id);
     let zoom = 1;
+    let light = false;
+    let talkedAt = 0;
+    let lull: { song: Song; until: number } | null = null;
+    let lullVolume = SONG_VOLUME;
+    let auto: { song: Song; min: number } | null = null;
+    let autoAfter = 0;
+    let score = -1;
+    const echo = new EchoGuard();
+    const voice = new VoiceReceiver({
+      write: (offset, data) => {
+        // Il file vecchio si sta riscrivendo: finché non è completo la voce non c'è.
+        if (offset === 0) {
+          if (lull?.song === 'voice') hush();
+          setSetting('roomVoice', '');
+        }
+        writeVoice('stanza', offset, data);
+      },
+      done: (id) => setSetting('roomVoice', id),
+    });
+    const hush = () => {
+      lull = null;
+      autoAfter = Date.now() + AUTO_PAUSE_MS;
+      guardia.hush();
+    };
+    const sing = (song: Song, min: number) => {
+      const mine = (lull = { song, until: Date.now() + min * 60000 });
+      songPath(song)
+        .then((path) => {
+          if (lull !== mine) return;
+          if (!path) throw new Error('manca');
+          echo.reset();
+          lullVolume = SONG_VOLUME;
+          guardia.play(path, lullVolume);
+        })
+        .catch(() => {
+          if (lull === mine) lull = null;
+        });
+    };
+    /** Due volte al secondo: fine della musica, volume, partenza da sola. */
+    const followSong = (noisy: boolean) => {
+      const now = Date.now();
+      if (lull && now > lull.until) hush();
+      if (lull && echo.tooLoud && lullVolume > 0.1) {
+        lullVolume *= 0.7;
+        guardia.setPlayVolume(lullVolume);
+        echo.reset();
+      }
+      // Senza riconoscimento del pianto vale ogni rumore che dura.
+      if (auto && !lull && noisy && now > autoAfter && (score < 0 || score >= CRY)) sing(auto.song, auto.min);
+    };
     let full = false;
     let saved = 0;
     let power = guardia.getBattery();
@@ -171,15 +236,40 @@ export async function startBaby(
       log,
       read: (id, offset, length) => guardia.readChunk(nativePath(segmentFile(log.id, id).uri), offset, length),
       fineLevels: () => guardia.takeLevels(),
-      status: () => ({ zoom, record: recordState() }),
+      status: () => ({
+        zoom,
+        record: recordState(),
+        tools: true,
+        lull: lull?.song ?? null,
+        voice: getSettings().roomVoice,
+        // A schermo spento non si può illuminare niente.
+        light: AppState.currentState === 'active' ? light : null,
+        cry: Math.round(score * 100) / 100,
+        move: Math.round(guardia.motion() * 1000) / 1000,
+      }),
+      clean: (level) => {
+        score = guardia.cry();
+        return echo.clean(level, guardia.playLevel());
+      },
+      crying: () => (score < 0 ? null : score >= CRY),
+      onSay: (pcm) => {
+        talkedAt = Date.now();
+        guardia.say(pcm);
+      },
+      onVoice: (m) => voice.handle(m),
       onCommand: (c) => {
         if (c.t === 'zoom') setZoom(c.v);
         else if (c.t === 'rec') setRecord(c.v);
         else if (c.t === 'cut') cut();
-        else log.sensitivity = c.v as Sensitivity;
+        else if (c.t === 'light') light = c.on;
+        else if (c.t === 'lull') sing(c.v, c.min);
+        else if (c.t === 'hush') hush();
+        else if (c.t === 'auto') auto = c.v && { song: c.v, min: c.min };
+        else log.sensitivity = c.v;
       },
       onLevel: (noisy) => {
         if (noisy) guardia.mark();
+        followSong(noisy);
         feed.push([session.level, session.level]);
       },
       rtc,
@@ -195,6 +285,9 @@ export async function startBaby(
           battery: power.level,
           charging: power.charging,
           handover: handover ? handoverAt : null,
+          lull: lull?.song ?? null,
+          light,
+          talking: Date.now() - talkedAt < TALK_MS,
           record: recordState(),
           camera: camera.view,
           micOk: session.mic !== 'dead',
@@ -245,6 +338,10 @@ export async function startBaby(
       setVideo: (on) => camera.set(on),
       flip: () => camera.flip(),
       setRecord,
+      setLight: (on) => {
+        light = on;
+      },
+      hush,
       handOver: () =>
         new Promise((done) => {
           endHandover(false);

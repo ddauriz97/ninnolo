@@ -58,6 +58,13 @@ object Studio : JavaAudioDeviceModule.SamplesReadyCallback {
     closed.await(3, TimeUnit.SECONDS)
   }
 
+  private var motion = -1.0
+
+  /** Parte dell'immagine cambiata dall'ultima chiamata, da 0 a 1; negativa se la fotocamera è spenta. */
+  fun takeMotion(): Double = synchronized(levels) { motion.also { motion = -1.0 } }
+
+  fun moved(share: Double) = synchronized(levels) { motion = max(motion, share) }
+
   fun takeLevels(): List<Double> = synchronized(levels) {
     levels.toList().also { levels.clear() }
   }
@@ -77,6 +84,7 @@ object Studio : JavaAudioDeviceModule.SamplesReadyCallback {
       peak = 0
       counted = 0
     }
+    Ear.audio(pcm, samples.sampleRate, channels)
     if (!recording) return
     if (channels == 1) {
       recorder.audio(data.copyOf(), samples.sampleRate)
@@ -117,7 +125,32 @@ class Lens : VideoFrameProcessor {
     )
     val result = VideoFrame(buffer, frame.rotation, frame.timestampNs)
     record(result)
+    watch(result)
     return result
+  }
+
+  private var seenAt = 0L
+  private var seen: FloatArray? = null
+
+  /** Due volte al secondo confronta una miniatura con quella di prima. */
+  private fun watch(frame: VideoFrame) {
+    val now = System.nanoTime() / 1_000_000
+    if (now - seenAt < 480) return
+    seenAt = now
+    val small = frame.buffer.cropAndScale(0, 0, frame.buffer.width, frame.buffer.height, GRID_W * 4, GRID_H * 4)
+    val i420 = small.toI420()
+    small.release()
+    if (i420 == null) return
+    val y = i420.dataY
+    val stride = i420.strideY
+    val cells = FloatArray(GRID_W * GRID_H)
+    for (row in 0 until GRID_H * 4) for (col in 0 until GRID_W * 4) {
+      cells[row / 4 * GRID_W + col / 4] += (y.get(row * stride + col).toInt() and 0xff) / 16f
+    }
+    i420.release()
+    val before = seen
+    seen = cells
+    if (before != null) Studio.moved(Motion.share(before, cells))
   }
 
   override fun release() {
@@ -185,6 +218,20 @@ class Lens : VideoFrameProcessor {
   private fun even(v: Float) = max(2, (v / 2).toInt() * 2)
 
   private companion object {
+    const val GRID_W = 40
+    const val GRID_H = 24
     const val LONG_SIDE = 1280f
+  }
+}
+
+object Motion {
+  /** Quanto deve cambiare un riquadro, su 255: più del disturbo di una stanza poco illuminata. */
+  private const val CHANGE = 9f
+
+  /** Parte dei riquadri cambiati. Un cambio di luce uguale dappertutto non è un movimento. */
+  fun share(before: FloatArray, now: FloatArray): Double {
+    val change = FloatArray(now.size) { now[it] - before[it] }
+    val common = change.sorted()[change.size / 2]
+    return change.count { abs(it - common) > CHANGE }.toDouble() / change.size
   }
 }

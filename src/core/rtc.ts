@@ -1,3 +1,5 @@
+import { SONGS, Song } from './room';
+
 /** Il minimo di WebRTC che usiamo, uguale su telefono e nei test. */
 export interface Rtc {
   createPeer(): any;
@@ -38,6 +40,9 @@ export async function readStats(pc: any): Promise<(type: string, kind: string) =
     all.find((r) => r.type === type && (r.kind ?? r.mediaType ?? 'audio') === kind) ?? null;
 }
 
+/** Oltre questo punteggio il rumore sembra un pianto: su registrazioni vere ne riconosce 39 su 40. */
+export const CRY = 0.3;
+
 /** Dati che il telefono del bimbo manda due volte al secondo. */
 export interface Heartbeat {
   level: number;
@@ -50,6 +55,18 @@ export interface Heartbeat {
   fine: number[];
   zoom: number;
   record: RecordState;
+  /** Falso su una versione vecchia: niente voce, ninna nanna e luce. */
+  tools: boolean;
+  /** Cosa suona adesso nella stanza. */
+  lull: Song | null;
+  /** La registrazione del genitore che la stanza ha già. */
+  voice: string;
+  /** Luce notturna; null se lo schermo non si può usare. */
+  light: boolean | null;
+  /** Quanto il rumore somiglia a un pianto, da 0 a 1; negativo se il telefono non lo sa dire. */
+  cry: number;
+  /** Parte dell'immagine che si muove, da 0 a 1; negativa se non si sa. */
+  move: number;
 }
 
 export type RecordMode = 'no' | 'clip' | 'full';
@@ -63,15 +80,30 @@ export type Command =
   | { t: 'rec'; v: RecordMode }
   | { t: 'sens'; v: 'bassa' | 'media' | 'alta' }
   /** Chiude i filmati aperti: il genitore sta per smettere e li vuole copiare. */
-  | { t: 'cut' };
+  | { t: 'cut' }
+  | { t: 'light'; on: boolean }
+  /** Suona per `min` minuti. */
+  | { t: 'lull'; v: Song; min: number }
+  | { t: 'hush' }
+  /** Suona da sola quando il bimbo piange; `v` nullo per spegnerla. */
+  | { t: 'auto'; v: Song | null; min: number };
 
 export const MAX_ZOOM = 4;
+
+const isSong = (v: any): v is Song => SONGS.includes(v);
+const share = (v: any) => (typeof v === 'number' && v >= 0 ? Math.min(1, v) : -1);
 
 export function parseCommand(m: any): Command | null {
   if (m?.t === 'watch' && typeof m.on === 'boolean') return { t: 'watch', on: m.on };
   if (m?.t === 'zoom' && m.v >= 1 && m.v <= MAX_ZOOM) return { t: 'zoom', v: m.v };
   if (m?.t === 'rec' && ['no', 'clip', 'full'].includes(m.v)) return { t: 'rec', v: m.v };
   if (m?.t === 'cut') return { t: 'cut' };
+  if (m?.t === 'hush') return { t: 'hush' };
+  if (m?.t === 'light' && typeof m.on === 'boolean') return { t: 'light', on: m.on };
+  if ((m?.t === 'lull' || m?.t === 'auto') && Number.isInteger(m.min) && m.min >= 1 && m.min <= 120) {
+    if (isSong(m.v)) return { t: m.t, v: m.v, min: m.min };
+    if (m.t === 'auto' && m.v === null) return { t: 'auto', v: null, min: m.min };
+  }
   if (m?.t === 'sens' && ['bassa', 'media', 'alta'].includes(m.v)) return { t: 'sens', v: m.v };
   return null;
 }
@@ -101,6 +133,12 @@ export function parseHeartbeat(data: unknown): Heartbeat | 'bye' | null {
       fine: Array.isArray(m.fine) ? m.fine.slice(0, 4).map((v: any) => Math.min(1, Math.max(0, Number(v) || 0))) : [],
       zoom: m.zoom >= 1 && m.zoom <= MAX_ZOOM ? m.zoom : 1,
       record: ['clip', 'full', 'space', 'unable'].includes(m.record) ? m.record : 'no',
+      tools: m.tools === true,
+      lull: isSong(m.lull) ? m.lull : null,
+      voice: typeof m.voice === 'string' ? m.voice.slice(0, 40) : '',
+      light: typeof m.light === 'boolean' ? m.light : null,
+      cry: share(m.cry),
+      move: share(m.move),
     };
   } catch {
     return null;

@@ -46,7 +46,15 @@ export interface BabyDeps {
   read: ReadChunk;
   /** Picchi recenti dal microfono, se il telefono li fornisce. */
   fineLevels(): number[];
-  status(): { zoom: number; record: RecordState };
+  status(): Partial<Heartbeat> & { zoom: number; record: RecordState };
+  /** Toglie dal livello quello che sta suonando questo stesso telefono. */
+  clean?(level: number): number;
+  /** Il rumore somiglia a un pianto; null se il telefono non lo sa dire. */
+  crying?(): boolean | null;
+  /** Voce del genitore in diretta: audio a 16 kHz in base64. */
+  onSay?(pcm: string): void;
+  /** Un pezzo della registrazione del genitore; restituisce la risposta. */
+  onVoice?(m: any): string | null;
   onCommand(c: Exclude<Command, { t: 'watch' }>): void;
   /** Chiamata a ogni misura; `noisy` è vero finché c'è rumore. */
   onLevel(noisy: boolean): void;
@@ -178,7 +186,7 @@ export class BabySession {
       .then(() => {
         // Prima il battito: un errore nel diario non deve far suonare l'allarme.
         this.broadcast();
-        this.d.onLevel(this.d.log.push(this.level, now));
+        this.d.onLevel(this.d.log.push(this.level, now, this.d.crying?.() ?? null));
       })
       // Se la misura fallisce non parte il battito, e il genitore viene avvisato.
       .catch(() => {})
@@ -216,6 +224,7 @@ export class BabySession {
     if (duration === null || duration > this.lastDuration) this.lastGrowth = now;
     if (duration !== null) this.lastDuration = duration;
     if (this.level > 0) this.lastNonZero = now;
+    this.level = this.d.clean?.(this.level) ?? this.level;
     if (now - this.lastGrowth > MIC_STALL_MS) this.mic = 'dead';
     else if (now - this.lastNonZero > MIC_ZERO_MS) this.mic = this.d.zeroMeansDead ? 'dead' : 'silent';
     else this.mic = 'ok';
@@ -303,6 +312,15 @@ export class BabySession {
     const files = c.pc.createDataChannel('filmati');
     on(files, 'message', (e) => {
       const m = parseJson(e.data);
+      if (m?.t === 'say') {
+        if (typeof m.d === 'string' && m.d.length < 20000) this.d.onSay?.(m.d);
+        return;
+      }
+      if (m?.t === 'put') {
+        const got = this.d.onVoice?.(m);
+        if (got && files.readyState === 'open') files.send(got);
+        return;
+      }
       const reply = m?.t === 'get' ? answerGet(m, this.d.log.segments, this.d.read) : null;
       try {
         if (!reply || files.readyState !== 'open') return;

@@ -28,6 +28,7 @@ final class Watchdog {
   private var sound = "carillon"
 
   private static let closedId = "ninnolo.interrotto"
+  private static let noiseId = "ninnolo.rumore"
 
   private var now: Double { ProcessInfo.processInfo.systemUptime }
 
@@ -205,6 +206,23 @@ final class Watchdog {
         identifier: Watchdog.closedId,
         content: content,
         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)))
+  }
+
+  // MARK: - Rumori
+
+  /// Un rumore nella stanza: arriva anche all'orologio, se mostra le notifiche dell'iPhone.
+  func notice(_ title: String, _ text: String) {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = text
+    content.sound = .default
+    content.interruptionLevel = .timeSensitive
+    UNUserNotificationCenter.current().add(
+      UNNotificationRequest(identifier: Watchdog.noiseId, content: content, trigger: nil))
+  }
+
+  func clearNotice() {
+    UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Watchdog.noiseId])
   }
 
   /// Le traduzioni sono in locales/system: Expo le mette accanto a quelle dei permessi.

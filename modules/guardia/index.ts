@@ -6,6 +6,8 @@ type Events = {
   onTick: () => void;
   onAlarm: (e: { active: boolean }) => void;
   /** Un filmato è completo. Tempi in millisecondi dell'orologio di questo telefono. */
+  /** Microfono del genitore: audio a 16 kHz, 16 bit, in base64. */
+  onCapture: (e: { pcm: string; level: number }) => void;
   onSegment: (e: {
     path: string;
     kind: 'clip' | 'full';
@@ -39,6 +41,26 @@ declare class Guardia extends NativeModule<Events> {
   getAlarmVolume(): number;
   /** Lo alza, dove il telefono lo permette, e restituisce quello nuovo. */
   raiseAlarmVolume(): number;
+
+  /** Notifica di un rumore: sostituisce quella di prima. `channel` è il nome nelle impostazioni di Android. */
+  notice(channel: string, title: string, text: string): void;
+  clearNotice(): void;
+
+  /** Suona in ciclo un file audio a 16 kHz (WAV o senza intestazione), con volume da 0 a 1. */
+  play(path: string, volume: number): void;
+  setPlayVolume(volume: number): void;
+  /** Sfuma e ferma la musica. */
+  hush(): void;
+  /** Voce in diretta: audio a 16 kHz, 16 bit, in base64. */
+  say(pcm: string): void;
+  /** Il suono più forte uscito da questo telefono nell'ultimo secondo, da 0 a 1. */
+  playLevel(): number;
+  /** Accende il microfono del genitore, che arriva con onCapture. Falso se non si può. */
+  capture(on: boolean): boolean;
+  /** Quanto il rumore somiglia a un pianto, da 0 a 1; negativo se non si può sapere. */
+  cry(): number;
+  /** Parte dell'immagine che si è mossa dall'ultima chiamata; negativa se non si può sapere. */
+  motion(): number;
 
   /** Falso dove il telefono non può registrare (per ora iPhone). */
   canRecord(): boolean;

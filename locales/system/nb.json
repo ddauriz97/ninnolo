@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "Kameraet brukes til å vise babyen til forelderen og til å lese QR-koden.",
-    "NSMicrophoneUsageDescription": "Mikrofonen brukes for at forelderen skal kunne høre babyens rom.",
+    "NSMicrophoneUsageDescription": "Mikrofonen brukes for at forelderen skal kunne høre babyens rom. Den brukes også til å snakke til babyen fra den andre telefonen.",
     "NSLocalNetworkUsageDescription": "Ninnolo bruker det lokale nettverket til å koble babyens telefon til forelderens telefon."
   },
   "monitor_active": "Babycallen er på",

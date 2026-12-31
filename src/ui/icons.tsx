@@ -11,11 +11,14 @@ const PATHS = {
   play: ['M8 5v14l11-7z'],
   flip: ['M4 12a8 8 0 0 1 14-5l2 2', 'M20 4v5h-5', 'M20 12a8 8 0 0 1-14 5l-2-2', 'M4 20v-5h5'],
   moon: ['M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z'],
+  mic: ['M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z', 'M5 11a7 7 0 0 0 14 0', 'M12 18v3'],
+  note: ['M9 17V5l11-2v12'],
+  lamp: ['M9 18h6', 'M10 21h4', 'M9 15a6 6 0 1 1 6 0z'],
   bell: ['M6 16V11a6 6 0 0 1 12 0v5l2 2H4z', 'M10 21h4'],
 };
 export type IconName = keyof typeof PATHS;
 
-const DOTS: Partial<Record<IconName, [number, number][]>> = { tune: [[15, 7], [9, 17]] };
+const DOTS: Partial<Record<IconName, [number, number][]>> = { tune: [[15, 7], [9, 17]], note: [[7, 17], [18, 15]] };
 /** Le frecce seguono il verso di lettura; gli altri disegni no. */
 const TURNS: IconName[] = ['forward', 'back'];
 

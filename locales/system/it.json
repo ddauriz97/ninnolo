@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "La fotocamera serve per mostrare al genitore il bimbo e per leggere il codice QR.",
-    "NSMicrophoneUsageDescription": "Il microfono serve per far sentire al genitore la stanza del bimbo.",
+    "NSMicrophoneUsageDescription": "Il microfono serve per far sentire al genitore la stanza del bimbo. Serve anche per parlare al bimbo dall’altro telefono.",
     "NSLocalNetworkUsageDescription": "Ninnolo usa la rete locale per collegare il telefono del bimbo a quello del genitore."
   },
   "monitor_active": "Monitor attivo",

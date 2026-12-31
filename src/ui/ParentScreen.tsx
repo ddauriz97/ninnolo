@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, AppState, Platform, Pressable, View } from 'react-native';
+import { Alert, AppState, Platform, Pressable, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { MediaStream, RTCView } from 'react-native-webrtc';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -15,6 +15,7 @@ import { getSettings, setSetting, useSettings } from '../settings';
 import { LiveWave } from './LiveWave';
 import { Night, Whole } from './Night';
 import { Review } from './Review';
+import { LullabySheet, RoomTools, useReader } from './RoomTools';
 import { recordHint, recordOptions } from './SettingsScreen';
 import { Strip } from './Strip';
 import { Zoomable } from './Zoomable';
@@ -88,8 +89,9 @@ type Tone = 'plain' | 'accent' | 'outline';
 function heard(v: ParentView, muted: boolean): { tone: Tone; title: string; detail: string } {
   if (v.noiseSince) {
     const since = length(Math.max(1, (Date.now() - v.noiseSince) / 1000));
-    return { tone: 'accent', title: t('noiseNow'), detail: muted ? t('noiseMuted') : t('noiseFor', { length: since }) };
+    return { tone: 'accent', title: t(v.cry ? 'cryNow' : 'noiseNow'), detail: muted ? t('noiseMuted') : t('noiseFor', { length: since }) };
   }
+  if (v.moving) return { tone: 'outline', title: t('moving'), detail: t('movingHint') };
   if (muted) return { tone: 'outline', title: t('mutedTitle'), detail: t('mutedDetail') };
   const last = v.log?.events[v.log.events.length - 1];
   if (!last || !v.log) return { tone: 'plain', title: t('quiet'), detail: t('listeningHint') };
@@ -122,13 +124,13 @@ function Listening({
   const [error, setError] = useState<string | null>(null);
   const [full, setFull] = useState(false);
   const [night, setNight] = useState(false);
-  const [sheet, setSheet] = useState<'tune' | 'volume' | null>(null);
+  const [sheet, setSheet] = useState<'tune' | 'volume' | 'lullaby' | null>(null);
   const [silenced, setSilenced] = useState(false);
   const [reviewAt, setReviewAt] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [aspect, setAspect] = useState(16 / 9);
   const [asked, setAsked] = useState(false);
-  const { notify, sensitivity } = useSettings();
+  const { notify, sensitivity, notCry, onMove } = useSettings();
   const feed = useMemo(() => new LevelFeed(), []);
   const controls = useRef<ParentControls | null>(null);
   const reviewing = reviewAt !== null;
@@ -389,6 +391,11 @@ function Listening({
     </View>
   );
 
+  const tools = <RoomTools view={view} controls={controls.current} onLullaby={() => setSheet('lullaby')} />;
+  const lullaby = sheet === 'lullaby' && (
+    <LullabySheet view={view} controls={controls.current} onClose={() => setSheet(null)} />
+  );
+
   if (full && canShow) {
     return (
       <FullVideo
@@ -400,7 +407,9 @@ function Listening({
         aspect={aspect}
         onAspect={setAspect}
         onSmall={() => setFull(false)}
+        tools={tools}
         buttons={buttons}
+        sheet={lullaby}
       />
     );
   }
@@ -490,6 +499,31 @@ function Listening({
               { value: 'bassa', label: t('noiseLoud') },
             ]}
           />
+          {/* Un iPhone nella stanza non sa riconoscere il pianto: la scelta non avrebbe effetto. */}
+          {view.cry !== null && (
+            <Choice
+              label={t('ifNotCry')}
+              hint={t('ifNotCryHint')}
+              value={notCry}
+              onChange={(v) => setSetting('notCry', v)}
+              options={[
+                { value: 'always', label: t('alertAlways') },
+                { value: 'loud', label: t('alertIfLoud') },
+              ]}
+            />
+          )}
+          {view.tools && (
+            <Choice
+              label={t('ifMoves')}
+              hint={t('ifMovesHint')}
+              value={onMove ? 'si' : 'no'}
+              onChange={(v) => setSetting('onMove', v === 'si')}
+              options={[
+                { value: 'no', label: t('no') },
+                { value: 'si', label: t('alertMe') },
+              ]}
+            />
+          )}
           {view.record === 'unable' && <T v="soft">{t('cannotRecordBaby')}</T>}
           {view.record !== 'space' && view.record !== 'unable' && (
             <Choice
@@ -502,6 +536,7 @@ function Listening({
           )}
         </Sheet>
       )}
+      {lullaby}
       {sheet === 'volume' && <VolumeSheet volume={view.alarmVolume} onClose={() => setSheet(null)} />}
     </>
   );
@@ -513,6 +548,7 @@ function Listening({
         <>
           {top}
           {status}
+          {tools}
           {notices}
           {soFar}
           {loss}
@@ -529,6 +565,7 @@ function Listening({
         <>
           {status}
           {picture}
+          {tools}
           {notices}
           {soFar}
           {loss}
@@ -588,17 +625,15 @@ function FullVideo(p: {
   aspect: number;
   onAspect: (a: number) => void;
   onSmall: () => void;
+  tools: React.ReactNode;
   buttons: React.ReactNode;
+  sheet: React.ReactNode;
 }) {
   const edges = useSafeAreaInsets();
   const [shown, setShown] = useState(true);
   const [touches, setTouches] = useState(0);
-  const [reader, setReader] = useState(false);
-  useEffect(() => {
-    AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader);
-    return () => sub.remove();
-  }, []);
+  const reader = useReader();
+  const wide = useWide();
   useEffect(() => {
     if (!shown || reader) return;
     const timer = setTimeout(() => setShown(false), CONTROLS_MS);
@@ -645,7 +680,17 @@ function FullVideo(p: {
           }}
         >
           <LiveWave feed={p.feed} threshold={p.threshold} height={44} overVideo />
-          {p.buttons}
+          {wide ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+              <View style={{ flex: 1 }}>{p.tools}</View>
+              <View style={{ flex: 1 }}>{p.buttons}</View>
+            </View>
+          ) : (
+            <>
+              {p.tools}
+              {p.buttons}
+            </>
+          )}
         </View>
       </Animated.View>
       {/* Il rumore si vede sempre, anche con i comandi nascosti. */}
@@ -658,6 +703,7 @@ function FullVideo(p: {
           </View>
         </View>
       )}
+      {p.sheet}
     </Bare>
   );
 }

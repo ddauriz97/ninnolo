@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "Die Kamera wird verwendet, um den Eltern das Baby zu zeigen und den QR-Code zu scannen.",
-    "NSMicrophoneUsageDescription": "Das Mikrofon wird verwendet, damit die Eltern das Babyzimmer hören können.",
+    "NSMicrophoneUsageDescription": "Das Mikrofon wird verwendet, damit die Eltern das Babyzimmer hören können. Es wird auch verwendet, um vom anderen Handy aus mit dem Baby zu sprechen.",
     "NSLocalNetworkUsageDescription": "Ninnolo verwendet das lokale Netzwerk, um das Baby-Handy mit dem Eltern-Handy zu verbinden."
   },
   "monitor_active": "Überwachung läuft",

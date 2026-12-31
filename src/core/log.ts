@@ -16,6 +16,8 @@ export interface NoiseEvent {
   end: number;
   /** Picco in dB, da -60 a 0. */
   peak: number;
+  /** Sembrava un pianto. Manca se il telefono non lo sa riconoscere. */
+  cry?: boolean;
 }
 
 export interface Segment {
@@ -62,8 +64,8 @@ export class SessionLog implements LogData {
     this.detector.sensitivity = s;
   }
 
-  /** Registra un livello. Vero finché c'è un rumore in corso. */
-  push(level: number, now: number): boolean {
+  /** Registra un livello. Vero finché c'è un rumore in corso. `cry`: somiglia a un pianto; null se non si sa. */
+  push(level: number, now: number, cry: boolean | null = null): boolean {
     const t = Math.max(0, now - this.startedAt);
     // I buchi, per esempio se il telefono si è bloccato, restano silenzio.
     const slot = Math.floor(t / SLOT_MS);
@@ -90,6 +92,10 @@ export class SessionLog implements LogData {
       // Il rumore è cominciato circa un secondo e mezzo prima di essere riconosciuto.
       this.open = { id: this.events.length + 1, start: Math.max(0, t - 1500), end: t, peak: db };
       this.events.push(this.open);
+      this.rev++;
+    }
+    if (this.open && cry !== null && !this.open.cry && this.open.cry !== cry) {
+      this.open.cry = cry;
       this.rev++;
     }
     return !!this.open;
@@ -130,7 +136,8 @@ const digit = (level: number) => DIGITS[Math.round(Math.max(-60, toDb(level))) +
 
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const isEvent = (e: any): e is NoiseEvent =>
-  e && num(e.id) && num(e.start) && num(e.end) && typeof e.peak === 'number';
+  e && num(e.id) && num(e.start) && num(e.end) && typeof e.peak === 'number' &&
+  (e.cry === undefined || typeof e.cry === 'boolean');
 /** L'id diventa un nome di file: solo lettere, cifre e trattini. */
 const isSegment = (s: any): s is Segment =>
   s && /^[\w-]{1,40}$/.test(s.id) && (s.kind === 'clip' || s.kind === 'full') && num(s.start) && num(s.end) && num(s.bytes);

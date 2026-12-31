@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSCameraUsageDescription": "המצלמה משמשת כדי להראות להורה את התינוק וכדי לקרוא את קוד ה-QR.",
-    "NSMicrophoneUsageDescription": "המיקרופון משמש כדי שההורה יוכל לשמוע את החדר של התינוק.",
+    "NSMicrophoneUsageDescription": "המיקרופון משמש כדי שההורה יוכל לשמוע את החדר של התינוק. הוא משמש גם כדי לדבר אל התינוק מהטלפון השני.",
     "NSLocalNetworkUsageDescription": "אפליקציית Ninnolo משתמשת ברשת המקומית כדי לחבר בין הטלפון של התינוק לטלפון של ההורה."
   },
   "monitor_active": "המוניטור פועל",
