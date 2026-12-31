@@ -74,7 +74,8 @@ async function tapAt(x: number, y: number) {
 }
 const back = async () => {
   sh('input keyevent 4');
-  await sleep(700);
+  // Il telefono simulato può metterci più di un secondo a far scendere un pannello: prima, il tocco va perso.
+  await sleep(2000);
 };
 const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
 const probe = (f: string) =>
