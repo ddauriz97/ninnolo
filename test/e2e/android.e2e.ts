@@ -355,6 +355,8 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     shot('revisione-verticale');
     await back();
     await back();
+    await sleep(500);
+    shot('tornato-indietro');
     upright = true;
     await sleep(3000);
     shot('diretta-verticale');
@@ -392,7 +394,10 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     amp = 0.4;
     await sleep(4000);
     sh('input swipe 830 2227 830 2227 2000');
-    await until(() => !!find('Tutto salvato qui'), 25000, 'fine della copia');
+    // Prima di cercare si aspetta: con la barra in movimento il telefono simulato si ferma.
+    await sleep(14000);
+    shot('smesso');
+    await until(() => !!find('Tutto salvato qui'), 15000, 'fine della copia');
     shot('salvato');
     amp = 0.002;
     await tap('Fine');
