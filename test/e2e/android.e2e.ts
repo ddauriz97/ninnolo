@@ -85,6 +85,8 @@ async function untilWindows(n: number) {
   console.log('finestre:', windows(), 'attese:', n);
   await sleep(1000);
 }
+const memory = (when: string) =>
+  console.log('memoria', when, sh(`dumpsys meminfo ${APP}`).split('\n').filter((l) => /TOTAL PSS|Native Heap|Dalvik Heap|Graphics/.test(l)).map((l) => l.trim().replace(/\s+/g, ' ')).join(' | '));
 const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
 const probe = (f: string) =>
   JSON.parse(execSync(`ffprobe -v error -show_format -show_streams -count_frames -of json ${f}`, { maxBuffer: 64e6 }).toString());
@@ -146,6 +148,7 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     await until(() => p.heartbeat!.zoom === 3 && p.heartbeat!.record === 'full', 5000, 'comandi');
     await sleep(3000);
     shot('bimbo-zoom');
+    memory('bimbo');
     // Comandi dalla stanza accanto: luce, ninna nanna, voce.
     expect(p.heartbeat!.tools).toBe(true);
     console.log('pianto', p.heartbeat!.cry, 'movimento', p.heartbeat!.move);
@@ -313,6 +316,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await until(() => b.listeners.some((l) => l.connected), 40000, 'app collegata');
     await sleep(8000);
     shot('genitore');
+    memory('genitore, inizio');
     // Fluidità misurata da Android, con l'onda in movimento.
     sh(`dumpsys gfxinfo ${APP} reset`);
     amp = 0.4;
@@ -408,6 +412,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await until(() => b.listeners.some((l) => l.connected), 60000, 'app ricollegata');
     await sleep(4000);
     shot('ricollegato');
+    memory('genitore, dopo cinque minuti');
     // Si smette con il rumore ancora in corso: la copia deve finire lo stesso.
     amp = 0.4;
     await sleep(4000);
@@ -432,6 +437,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     shot('app-chiusa');
     console.log('chiusura:', notes().split('\n').filter((l) => /interrotto|allarme_/.test(l)).slice(0, 6).join('\n'), alarm());
     expect(notes()).toContain('raw/allarme_carillon');
+    console.log('uscita:', sh(`dumpsys activity exit-info ${APP}`).split('\n').filter((l) => /reason=|importance=|state=/.test(l)).slice(0, 4).join('\n'));
     await until(() => alarm().includes('started'), 5000, 'suono di chiusura');
     await sleep(4000);
     sh(`monkey --pct-syskeys 0 -p ${APP} 1`);

@@ -32,6 +32,8 @@ class GuardiaModule : Module() {
     Events("onTick", "onAlarm", "onSegment", "onCapture")
 
     OnCreate {
+      keepLastError(context)
+      note(context, "idle")
       GuardiaService.clearSeen(context)
       Watchdog.onTick = { sendEvent("onTick", emptyMap<String, Any>()) }
       Watchdog.onAlarm = { active -> sendEvent("onAlarm", mapOf("active" to active)) }
@@ -63,6 +65,7 @@ class GuardiaModule : Module() {
 
     Function("start") { role: String, title: String, text: String ->
       GuardiaService.start(context, role, title, text)
+      note(context, role)
       if (role == "baby") Ear.open(context)
       Watchdog.start(context)
     }
@@ -72,15 +75,18 @@ class GuardiaModule : Module() {
       Voice.stop()
       Ear.close()
       GuardiaService.stop(context)
+      note(context, "idle")
     }
 
     Function("arm") { ms: Int ->
       Watchdog.arm(ms.toLong())
       GuardiaService.setListening(context, true)
+      note(context, "parent, listening")
     }
     Function("disarm") {
       Watchdog.disarm()
       GuardiaService.setListening(context, false)
+      note(context, "parent, finished")
     }
     Function("beat") { Watchdog.beat() }
     Function("snooze") { ms: Int -> Watchdog.snooze(ms.toLong()) }
@@ -190,10 +196,22 @@ class GuardiaModule : Module() {
     )
     val clock = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    return manager.getHistoricalProcessExitReasons(null, 0, 5).map {
+    val exits = manager.getHistoricalProcessExitReasons(null, 0, 5).map {
       val why = names[it.reason] ?: "reason ${it.reason}"
-      listOfNotNull(clock.format(Date(it.timestamp)), why, it.description?.take(80)).joinToString(", ")
+      // Cosa faceva l'app: chiusa mentre non serviva è normale, chiusa mentre ascoltava è un guasto.
+      val doing = it.processStateSummary?.let { b -> String(b) }
+      listOfNotNull(
+        clock.format(Date(it.timestamp)), why, doing, "importance ${it.importance}", "${it.pss / 1024} MB",
+        it.description?.take(80)?.ifBlank { null }
+      ).joinToString(", ")
     }
+    return exits + listOfNotNull(errorFile(context).takeIf { it.exists() }?.readText())
+  }
+
+  /** Scrive accanto al processo cosa sta facendo: Android lo restituisce con il motivo della chiusura. */
+  private fun note(context: Context, doing: String) {
+    if (Build.VERSION.SDK_INT < 30) return
+    (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).setProcessStateSummary(doing.toByteArray())
   }
 
   /** Volume della sveglia, da 0 a 1. Zero anche con il silenzio totale, che la spegne. */
@@ -214,5 +232,25 @@ class GuardiaModule : Module() {
       .filterIsInstance<Inet4Address>()
       .mapNotNull { it.hostAddress }
       .distinct()
+  }
+}
+
+private fun errorFile(context: Context) = File(context.filesDir, "ultimo-errore.txt")
+
+private var keeping = false
+
+/** Se l'app si chiude per un errore, ne resta la prima parte per i dettagli da condividere. Poi si chiude come sempre. */
+private fun keepLastError(context: Context) {
+  if (keeping) return
+  keeping = true
+  val file = errorFile(context)
+  val before = Thread.getDefaultUncaughtExceptionHandler()
+  Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+    try {
+      file.writeText("${Date()}\n${error.stackTraceToString().take(1500)}")
+    } catch (_: Throwable) {
+      // Conta solo che la chiusura prosegua.
+    }
+    before?.uncaughtException(thread, error)
   }
 }
