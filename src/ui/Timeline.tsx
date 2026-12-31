@@ -1,8 +1,8 @@
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { FlatList, NativeScrollEvent, NativeSyntheticEvent, Pressable, View } from 'react-native';
 import { LogData, NoiseEvent, slotLevel } from '../core/log';
 import { clock, t as text } from '../i18n';
-import { T, forward, useTheme } from './kit';
+import { T, forward, noiseColor, useTheme } from './kit';
 
 const MINUTE = 60;
 /** Punti per secondo. */
@@ -24,35 +24,31 @@ export const Timeline = forwardRef<
   TimelineHandle,
   {
     log: LogData;
-    /** Istante su cui si apre; senza, l'ultimo secondo. */
-    startAt?: number;
-    /** Resta agganciata all'ultimo secondo finché non la si sposta. */
-    follow?: boolean;
+    /** Istante su cui si apre. */
+    startAt: number;
     onPick: (t: number) => void;
     onEvent: (e: NoiseEvent) => void;
   }
->(function Timeline({ log, startAt, follow, onPick, onEvent }, ref) {
+>(function Timeline({ log, startAt, onPick, onEvent }, ref) {
   const t = useTheme();
   const list = useRef<FlatList<number>>(null);
   const [width, setWidth] = useState(0);
-  const opening = useRef(Math.min(log.levels.length, (startAt ?? Infinity) / 1000)).current;
+  const opening = useRef(Math.min(log.levels.length, startAt / 1000)).current;
   const [at, setAt] = useState(opening * 1000);
   const dragging = useRef(false);
-  const atEnd = useRef(true);
   // Fissa: se cambiasse a ogni secondo riporterebbe la vista alla fine.
   // Nelle lingue da destra a sinistra il tempo scorre al contrario, e la fine è allo zero.
   const mirrored = forward() < 0;
   const first = useRef({ x: (mirrored ? log.levels.length - opening : opening) * PX, y: 0 });
   const seconds = log.levels.length;
-  // In diretta conta il passato: la linea sta a destra, non al centro.
-  const line = follow ? width - 28 : width / 2;
+  const line = width / 2;
   const chunks = useMemo(
     () => Array.from({ length: Math.max(1, Math.ceil(seconds / MINUTE)) }, (_, i) => i),
     [Math.ceil(seconds / MINUTE)],
   );
 
   /** Dove deve stare la linea, finché non la sposta un dito. */
-  const target = useRef<number | null>(follow ? null : opening * 1000);
+  const target = useRef<number | null>(opening * 1000);
   // Prima di essere misurata la lista ignora gli spostamenti: appena pronta si rimette a posto.
   const place = () => {
     if (target.current === null || dragging.current) return;
@@ -62,17 +58,10 @@ export const Timeline = forwardRef<
   useImperativeHandle(ref, () => ({
     scrollTo(ms, animated) {
       if (dragging.current) return;
-      atEnd.current = false;
       target.current = ms;
       list.current?.scrollToOffset({ offset: (ms / 1000) * PX, animated });
     },
   }));
-
-  useEffect(() => {
-    if (follow && atEnd.current && !dragging.current && width) {
-      list.current?.scrollToOffset({ offset: seconds * PX, animated: false });
-    }
-  }, [seconds, width, follow]);
 
   const timeOf = ({ nativeEvent: n }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = mirrored ? n.contentSize.width - n.layoutMeasurement.width - n.contentOffset.x : n.contentOffset.x;
@@ -81,9 +70,7 @@ export const Timeline = forwardRef<
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!dragging.current) return;
     dragging.current = false;
-    const ms = timeOf(e);
-    atEnd.current = ms > seconds * 1000 - 3000;
-    onPick(ms);
+    onPick(timeOf(e));
   };
 
   const render = useCallback(
@@ -107,8 +94,8 @@ export const Timeline = forwardRef<
 
   return (
     <View style={{ gap: 8 }}>
-      <T v="heading" style={{ textAlign: follow ? 'right' : 'center', fontVariant: ['tabular-nums'] }}>
-        {follow && atEnd.current ? text('now') : clock(log.startedAt + at, true)}
+      <T v="heading" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+        {clock(log.startedAt + at, true)}
       </T>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: FLAGS + WAVE + 34 }}>
         {width > 0 && (
@@ -139,7 +126,6 @@ export const Timeline = forwardRef<
             onScrollBeginDrag={() => {
               dragging.current = true;
               target.current = null;
-              atEnd.current = false;
             }}
             onScrollEndDrag={(e) => {
               // Se parte lo slancio, si aspetta che finisca.
@@ -167,6 +153,7 @@ const Minute = memo(
     onEvent: (e: NoiseEvent) => void;
   }) {
     const t = useTheme();
+    const mark = noiseColor(t);
     const from = p.index * MINUTE;
     const clip = (ms: number) => Math.max(0, Math.min(CHUNK, (ms / 1000 - from) * PX));
     const noisy = (second: number) =>
@@ -186,7 +173,7 @@ const Minute = memo(
                 width: 3,
                 height,
                 borderRadius: 1.5,
-                backgroundColor: noisy(from + i * 2) ? t.text : t.line,
+                backgroundColor: noisy(from + i * 2) ? mark : t.line,
               }}
             />
           );
@@ -222,8 +209,8 @@ const Minute = memo(
               hitSlop={{ top: 8, bottom: WAVE }}
               style={{ position: 'absolute', left: clip(e.start) - 18, top: 0, width: 36, height: FLAGS, alignItems: 'center' }}
             >
-              <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: t.text }} />
-              <View style={{ width: 2, height: FLAGS - 16, backgroundColor: t.text }} />
+              <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: mark }} />
+              <View style={{ width: 2, height: FLAGS - 16, backgroundColor: mark }} />
             </Pressable>
           ))}
       </View>

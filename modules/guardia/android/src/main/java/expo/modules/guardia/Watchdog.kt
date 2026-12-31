@@ -3,6 +3,7 @@ package expo.modules.guardia
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
@@ -29,6 +30,10 @@ object Watchdog {
   @Volatile
   var sound = "carillon"
 
+  /** Con il telefono in silenzioso l'allarme vibra soltanto. */
+  @Volatile
+  var followRinger = false
+
   private const val TICK_MS = 500L
   private const val RATE = 22050
   private const val START_VOLUME = 0.3f
@@ -43,13 +48,18 @@ object Watchdog {
   private var lastBeat = 0L
   private var snoozedUntil = 0L
   private var track: AudioTrack? = null
+  private var ringing = false
+  /** Prove dell'allarme in corso: il battito non le zittisce. */
+  private var tests = 0
   private var ringingSince = 0L
 
   private val loop = object : Runnable {
     override fun run() {
       if (!running) return
       val now = SystemClock.elapsedRealtime()
-      if (armed && track == null && now >= snoozedUntil && now - lastBeat > timeout) ring()
+      if (armed && !ringing && now >= snoozedUntil && now - lastBeat > timeout) ring()
+      // Un suono che non è partito si riprova, e riparte se si toglie il silenzioso.
+      if (ringing && track == null) startSound()
       swell(now)
       onTick?.invoke()
       handler.postDelayed(this, TICK_MS)
@@ -88,7 +98,7 @@ object Watchdog {
     handler.post {
       lastBeat = SystemClock.elapsedRealtime()
       snoozedUntil = 0
-      if (armed) hush()
+      if (armed && tests == 0) hush()
     }
   }
 
@@ -103,9 +113,11 @@ object Watchdog {
     app = context.applicationContext
     handler.post {
       hush()
+      tests++
       ring()
       track?.setVolume(0.8f)
-      handler.postDelayed({ if (!armed) hush() }, 4000)
+      // Se nel frattempo il collegamento è caduto davvero, l'allarme riparte da solo.
+      handler.postDelayed({ if (--tests == 0) hush() }, 4000)
     }
   }
 
@@ -114,8 +126,17 @@ object Watchdog {
   }
 
   private fun ring() {
-    if (track != null) return
+    if (ringing) return
+    ringing = true
     ringingSince = SystemClock.elapsedRealtime()
+    startSound()
+    vibrate(app, longArrayOf(0, 200, 1600), 0)
+    onAlarm?.invoke(true)
+  }
+
+  private fun startSound() {
+    val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    if (followRinger && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
     try {
       val pcm = tone()
       track = AudioTrack.Builder()
@@ -146,24 +167,26 @@ object Watchdog {
       track?.release()
       track = null
     }
-    vibrate(app, longArrayOf(0, 200, 1600), 0)
-    onAlarm?.invoke(true)
   }
 
   /** Comincia piano e cresce in 20 secondi: non spaventa, ma non si può ignorare. */
   private fun swell(now: Long) {
+    if (tests > 0) return
     val grown = START_VOLUME + (1 - START_VOLUME) * (now - ringingSince) / 20_000f
     track?.setVolume(min(1f, grown))
   }
 
   private fun hush() {
-    val t = track ?: return
-    track = null
-    try {
-      t.stop()
-    } catch (_: IllegalStateException) {
+    if (!ringing) return
+    ringing = false
+    track?.let {
+      try {
+        it.stop()
+      } catch (_: IllegalStateException) {
+      }
+      it.release()
     }
-    t.release()
+    track = null
     vibrator(app).cancel()
     onAlarm?.invoke(false)
   }

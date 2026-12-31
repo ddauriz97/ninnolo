@@ -58,6 +58,8 @@ export class ParentSession {
   heartbeat: Heartbeat | null = null;
   attempts = 0;
   everLive = false;
+  /** Quando il monitor è stato fermato di proposito; zero se non è successo. Vale finché l'audio non torna. */
+  stoppedAt = 0;
   private link: Link | null = null;
   /** Traccia video remota: esiste sempre, ma mostra immagini solo se video è 'live'. */
   videoTrack: any = null;
@@ -93,7 +95,7 @@ export class ParentSession {
     const l = this.link;
     if (this.healthy()) return 'live';
     if (l?.full) return 'full';
-    if (l?.bye) return 'stopped';
+    if (this.stoppedAt) return 'stopped';
     if (l?.dcOpen && this.fresh(l.lastHb) && this.heartbeat?.mic === 'dead') return 'micDead';
     return this.everLive ? 'lost' : 'connecting';
   }
@@ -159,6 +161,7 @@ export class ParentSession {
       this.open();
     } else if (this.healthy()) {
       l.healthyAt = now;
+      this.stoppedAt = 0;
       this.everLive = true;
     } else {
       const micOnly = this.state === 'micDead';
@@ -311,8 +314,10 @@ export class ParentSession {
       return;
     }
     const hb = parseHeartbeat(data);
-    if (hb === 'bye') l.bye = true;
-    else if (hb) {
+    if (hb === 'bye') {
+      l.bye = true;
+      this.stoppedAt = this.d.now();
+    } else if (hb) {
       this.heartbeat = hb;
       l.lastHb = this.d.now();
       this.d.onHeartbeat(hb);

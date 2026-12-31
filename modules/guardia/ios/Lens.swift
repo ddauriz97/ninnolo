@@ -9,7 +9,7 @@ final class Lens: NSObject {
   private let lock = NSLock()
   private var target = 1.0
   private var zoom = 1.0
-  private static let longSide = 960.0
+  private static let longSide = 1280.0
 
   func set(_ factor: Double) {
     lock.lock()

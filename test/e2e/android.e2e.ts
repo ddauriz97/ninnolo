@@ -64,11 +64,15 @@ async function tap(text: string, scroll = false) {
   sh(`input tap ${p![0]} ${p![1]}`);
   await sleep(700);
 }
-/** Dove l'onda si muove, Android non elenca i pulsanti: si tocca per posizione (su 300 punti). */
+/** Dove l'onda si muove, Android a volte non elenca i pulsanti: lì si tocca per posizione (su 1080 × 2400). */
 async function tapAt(x: number, y: number) {
-  sh(`input tap ${x * 3.6} ${y * 3.6}`);
+  sh(`input tap ${x} ${y}`);
   await sleep(700);
 }
+const back = async () => {
+  sh('input keyevent 4');
+  await sleep(700);
+};
 const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
 const probe = (f: string) =>
   JSON.parse(execSync(`ffprobe -v error -show_format -show_streams -count_frames -of json ${f}`, { maxBuffer: 64e6 }).toString());
@@ -93,6 +97,9 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   await until(() => !!find('Con il bimbo'), 90000, 'apertura');
   shot('home');
   await tap('Con il bimbo');
+  await sleep(5000);
+  shot('bimbo-inquadra');
+  await tap('Collega l’altro telefono');
   let code: string | null = null;
   await until(() => {
     const png = PNG.sync.read(screen());
@@ -146,22 +153,41 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   // Un rumore vero nel microfono virtuale non si può fare: si riapre e si guarda l'elenco.
   sh(`am force-stop ${APP}`);
   sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
-  for (let i = 0; i < 3; i++) {
-    await tap('Impostazioni');
-    await sleep(600);
-    if (!i) shot('impostazioni');
-    await tap(['Din don', 'Gocce', 'Carillon'][i]!);
-    await tap('Fatto', true);
-    await tap('Registrazioni');
-    await tap('Indietro');
+  await tap('Impostazioni');
+  shot('impostazioni');
+  for (const sound of ['Din don', 'Gocce', 'Carillon']) {
+    await tap('Suono dell’allarme');
+    await tap(sound);
+    await tap('Fatto');
   }
-  shot('di-nuovo-home');
+  await tap('Se fermo io il monitor');
+  shot('impostazioni-foglio');
+  await tap('Fatto');
+  await tap('Informazioni', true);
+  await sleep(500);
+  shot('informazioni');
+  await back();
+  await tap('Come si usa', true);
+  await sleep(500);
+  shot('come-si-usa');
+  await back();
+  await back();
+  // Lo schermo segue il telefono.
+  sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
+  await sleep(2500);
+  shot('home-girata');
+  sh('settings put system user_rotation 0');
+  sh('cmd uimode night yes');
+  await sleep(2500);
+  shot('home-scura');
+  sh('cmd uimode night no');
+  await sleep(1500);
   await tap('Registrazioni');
   await sleep(1500);
   shot('registrazioni');
-  await tapAt(90, 131);
-  await sleep(4000);
-  shot('revisione-bimbo');
+  await tapAt(300, 560);
+  await sleep(1500);
+  shot('sessione-bimbo');
   expect(crashes()).not.toContain(APP);
 });
 
@@ -206,7 +232,8 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
   });
   await b.start();
   await b.setCamera(video);
-  const server = net.createServer((x) => b.accept(x as any)).listen(pairing.port, '0.0.0.0');
+  let down = false;
+  const server = net.createServer((x) => (down ? x.destroy() : b.accept(x as any))).listen(pairing.port, '0.0.0.0');
   const h = setInterval(() => b.tick(), 500);
   try {
     sh(`am force-stop ${APP}`);
@@ -226,16 +253,26 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     console.log('copiati:', w);
     expect(w).toContain('clip-1');
     expect(w).toContain('clip-2');
-    sh('input swipe 500 1600 500 700 300');
-    await sleep(1000);
-    shot('genitore-sotto');
-    await tapAt(150, 249);
-    await sleep(4000);
-    shot('revisione');
-    await tapAt(62, 556);
+    await tap('Ingrandisci il video');
+    await sleep(2000);
+    shot('intero');
+    sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
     await sleep(3000);
-    shot('revisione-prima');
-    await tapAt(215, 612);
+    shot('intero-girato');
+    sh('settings put system user_rotation 0');
+    await sleep(2500);
+    await back();
+    await tap('Regola');
+    shot('regola');
+    await tap('Fatto');
+    await tap(find('Stanotte') ? 'Stanotte' : 'Oggi');
+    await sleep(1000);
+    shot('stanotte');
+    await tap('Riproduci i rumori');
+    await sleep(5000);
+    shot('revisione');
+    await back();
+    await back();
     shot('di-nuovo-diretta');
     // Schermo bloccato: il collegamento deve reggere.
     sh('input keyevent 26');
@@ -243,14 +280,27 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     expect(b.listeners.some((l) => l.connected)).toBe(true);
     sh('input keyevent 26; wm dismiss-keyguard');
     await sleep(2000);
-    b.stop();
-    clearInterval(h);
-    server.close();
-    await sleep(14000);
+    const alarm = () => sh('dumpsys audio | grep -i "USAGE_ALARM" | head -3');
+    // Cade il collegamento: l'allarme suona dopo 10 secondi, poi si torna in ascolto da soli.
+    down = true;
+    (b as any).conns.forEach((c: any) => c.pc?.close());
+    await sleep(6000);
+    shot('perso');
+    await sleep(8000);
     shot('allarme');
-    const audio = sh('dumpsys audio | grep -i "USAGE_ALARM" | head -3');
-    console.log('allarme:', audio);
-    expect(audio).toContain('ALARM');
+    console.log('allarme:', alarm());
+    expect(alarm()).toContain('ALARM');
+    down = false;
+    await until(() => b.listeners.some((l) => l.connected), 60000, 'app ricollegata');
+    await sleep(4000);
+    shot('ricollegato');
+    // Fermato di proposito: niente allarme subito, il conto alla rovescia dà il tempo di tornare.
+    b.stop();
+    await sleep(15000);
+    shot('fermato');
+    await tap('Smetti di ascoltare');
+    await sleep(2000);
+    shot('fine');
   } finally {
     clearInterval(h);
     clearInterval(mic);

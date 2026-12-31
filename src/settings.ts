@@ -7,6 +7,11 @@ export interface Settings {
   sound: 'carillon' | 'dindon' | 'gocce';
   /** Secondi di silenzio prima dell'allarme. */
   alarmAfter: '10' | '20' | '30';
+  /** Secondi per tornare all'altro telefono dopo aver fermato il monitor di proposito. */
+  stopAfter: '0' | '60' | '120' | '300';
+  /** Solo Android: cosa fa l'allarme con il telefono in silenzioso. */
+  silent: 'ring' | 'buzz';
+  theme: 'auto' | 'light' | 'dark';
   notify: 'both' | 'audio' | 'buzz';
   sensitivity: Sensitivity;
   video: boolean;
@@ -19,6 +24,9 @@ export interface Settings {
 const DEFAULTS: Settings = {
   sound: 'carillon',
   alarmAfter: '10',
+  stopAfter: '120',
+  silent: 'ring',
+  theme: 'auto',
   notify: 'both',
   sensitivity: 'media',
   video: true,

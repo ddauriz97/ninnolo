@@ -1,5 +1,6 @@
 package expo.modules.guardia
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -14,6 +15,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import kotlin.math.ceil
 
 class GuardiaModule : Module() {
   private val context: Context
@@ -61,6 +63,7 @@ class GuardiaModule : Module() {
     Function("beat") { Watchdog.beat() }
     Function("snooze") { ms: Int -> Watchdog.snooze(ms.toLong()) }
     Function("setSound") { name: String -> Watchdog.sound = name }
+    Function("setFollowRinger") { on: Boolean -> Watchdog.followRinger = on }
     Function("testAlarm") { Watchdog.test(context) }
 
     Function("canRecord") { true }
@@ -115,6 +118,28 @@ class GuardiaModule : Module() {
       audio.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() /
         audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
     }
+
+    Function("getAlarmVolume") { alarmVolume() }
+
+    Function("raiseAlarmVolume") {
+      val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      try {
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, ceil(max * 0.8).toInt(), 0)
+      } catch (_: SecurityException) {
+        // Alcuni telefoni non lo permettono con Non disturbare: lo dice il volume, che resta basso.
+      }
+      alarmVolume()
+    }
+  }
+
+  /** Volume della sveglia, da 0 a 1. Zero anche con il silenzio totale, che la spegne. */
+  private fun alarmVolume(): Double {
+    val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE) return 0.0
+    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    return audio.getStreamVolume(AudioManager.STREAM_ALARM).toDouble() /
+      audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
   }
 
   /** Indirizzi locali, compreso quello dell'hotspot; esclude rete mobile e VPN. */

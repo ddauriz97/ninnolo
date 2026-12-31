@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LogMirror, Segment, SessionLog, segmentAt, slotLevel } from '../src/core/log';
+import { LogMirror, Segment, SessionLog, awaitsClip, loudness, overview, segmentAt, slotLevel, summary } from '../src/core/log';
 import { answerGet } from '../src/core/transfer';
 
 const run = (log: SessionLog, from: number, secs: number, level: number) => {
@@ -73,4 +73,46 @@ it('sceglie prima il filmato già scaricato', () => {
   expect(segmentAt([full, clip], 60000, () => false)!.id).toBe('c');
   expect(segmentAt([full, clip], 10000, () => false)!.id).toBe('f');
   expect(segmentAt([clip], 10000, () => false)).toBeNull();
+});
+
+it('riassume la notte: silenzio, pausa più lunga e barre', () => {
+  const l = new SessionLog('a', 0);
+  run(l, 0, 100, 0.001);
+  run(l, 100000, 10, 0.4);
+  run(l, 110000, 200, 0.001);
+  run(l, 310000, 10, 0.4);
+  run(l, 320000, 80, 0.001);
+  const d = l.toData();
+  expect(d.events.length).toBe(2);
+  const s = summary(d);
+  // L'ultimo secondo è ancora aperto.
+  expect(s.total).toBe(399);
+  expect(s.quiet).toBeGreaterThan(370);
+  expect(s.quiet).toBeLessThan(385);
+  expect(s.pause).toBeGreaterThan(190);
+  expect(s.pause).toBeLessThanOrEqual(200);
+  const bars = overview(d, 40);
+  expect(bars.length).toBe(40);
+  expect(bars.map((b, i) => (b.noisy ? i : -1)).filter((i) => i >= 0)).toEqual([10, 11, 31, 32]);
+  expect(bars[10]!.level).toBeGreaterThan(bars[5]!.level);
+  // Appena cominciato non divide per zero.
+  expect(summary(new SessionLog('b', 0).toData())).toEqual({ total: 0, quiet: 0, pause: 0 });
+  expect(overview(new SessionLog('b', 0).toData(), 5).every((b) => b.level === 0 && !b.noisy)).toBe(true);
+});
+
+it('aspetta il filmato di un rumore solo per poco', () => {
+  const l = new SessionLog('a', 0);
+  run(l, 0, 20, 0.001);
+  run(l, 20000, 5, 0.4);
+  run(l, 25000, 10, 0.001);
+  const e = l.events[0]!;
+  expect(awaitsClip(l.toData(), e)).toBe(true);
+  l.addSegment({ id: 'c', kind: 'clip', start: 10000, end: 34000, bytes: 1, video: true });
+  expect(awaitsClip(l.toData(), e)).toBe(false);
+  l.removeSegments(new Set(['c']));
+  run(l, 35000, 30, 0.001);
+  expect(awaitsClip(l.toData(), e)).toBe(false);
+  expect(['soft', 'medium', 'loud']).toContain(loudness(e.peak));
+  expect(loudness(0)).toBe('loud');
+  expect(loudness(-90)).toBe('soft');
 });

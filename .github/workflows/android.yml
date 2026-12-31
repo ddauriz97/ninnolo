@@ -26,7 +26,8 @@ jobs:
       - run: npm test
       - name: Numero di versione
         run: |
-          jq --argjson n "$GITHUB_RUN_NUMBER" '.expo.android.versionCode = $n' app.json > a.tmp
+          jq --argjson n "$GITHUB_RUN_NUMBER" --arg d "$(date -u +%FT%TZ)" --arg c "${GITHUB_SHA::7}" \
+            '.expo.android.versionCode = $n | .expo.extra.date = $d | .expo.extra.commit = $c' app.json > a.tmp
           mv a.tmp app.json
       - name: Genera il progetto Android
         run: npx expo prebuild --platform android --no-install

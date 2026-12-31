@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { decodePairing } from '../core/protocol';
 import { t } from '../i18n';
 import { TypeCode } from './TypeCode';
-import { Button, Notice, Screen, T } from './kit';
+import { Art } from './art';
+import { Back, Bar, Button, Head, Notice, Page } from './kit';
+import { useBack } from './useBack';
 
 export function ScanScreen({ onCode, onExit }: { onCode: (c: string) => void; onExit: () => void }) {
   const [permission, request] = useCameraPermissions();
@@ -15,39 +17,32 @@ export function ScanScreen({ onCode, onExit }: { onCode: (c: string) => void; on
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) request();
   }, [permission?.granted]);
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (typing) setTyping(false);
-      else onExit();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onExit, typing]);
+  useBack(() => (typing ? setTyping(false) : onExit()));
 
   if (typing) return <TypeCode onCode={onCode} onExit={() => setTyping(false)} />;
 
-  if (permission && !permission.granted) {
-    return (
-      <Screen>
-        <T v="title">{t('needCamera')}</T>
-        <T>{t('needCameraHint')}</T>
-        <View style={{ marginTop: 'auto', gap: 12 }}>
-          <Button
-            label={permission.canAskAgain ? t('allowCamera') : t('openSettings')}
-            onPress={() => (permission.canAskAgain ? request() : Linking.openSettings())}
-          />
-          <Button label={t('typeCode')} plain onPress={() => setTyping(true)} />
-          <Button label={t('back')} plain onPress={onExit} />
-        </View>
-      </Screen>
-    );
-  }
-
+  const refused = permission && !permission.granted;
+  const type = <Button label={t('typeCode')} plain onPress={() => setTyping(true)} />;
   return (
-    <Screen fixed>
-      <View style={{ flex: 1, padding: 24, gap: 24 }}>
-        <T v="title">{t('scanTitle')}</T>
-        <View style={{ flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' }}>
+    <Page
+      top={
+        <Bar>
+          <Back onPress={onExit} />
+        </Bar>
+      }
+      left={
+        <>
+          <Head title={t(refused ? 'needCamera' : 'scanTitle')}>{t(refused ? 'needCameraHint' : 'scanHint')}</Head>
+          {wrong && <Notice>{t('notNinnolo')}</Notice>}
+        </>
+      }
+      right={
+        <View style={{ flexGrow: refused ? 0 : 1, minHeight: 220, borderRadius: 22, overflow: 'hidden', backgroundColor: '#10121C' }}>
+          {refused && (
+            <View style={{ height: 220 }}>
+              <Art name="link" />
+            </View>
+          )}
           {permission?.granted && (
             <CameraView
               style={{ flex: 1 }}
@@ -62,12 +57,18 @@ export function ScanScreen({ onCode, onExit }: { onCode: (c: string) => void; on
             />
           )}
         </View>
-        {wrong && <Notice>{t('notNinnolo')}</Notice>}
-        <View style={{ gap: 12 }}>
-          <Button label={t('typeCode')} plain onPress={() => setTyping(true)} />
-          <Button label={t('back')} plain onPress={onExit} />
-        </View>
-      </View>
-    </Screen>
+      }
+      footer={
+        <>
+          {refused && (
+            <Button
+              label={permission.canAskAgain ? t('allowCamera') : t('openSettings')}
+              onPress={() => (permission.canAskAgain ? request() : Linking.openSettings())}
+            />
+          )}
+          {type}
+        </>
+      }
+    />
   );
 }

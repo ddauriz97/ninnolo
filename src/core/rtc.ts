@@ -61,7 +61,9 @@ export type Command =
   | { t: 'watch'; on: boolean }
   | { t: 'zoom'; v: number }
   | { t: 'rec'; v: RecordMode }
-  | { t: 'sens'; v: 'bassa' | 'media' | 'alta' };
+  | { t: 'sens'; v: 'bassa' | 'media' | 'alta' }
+  /** Chiude i filmati aperti: il genitore sta per smettere e li vuole copiare. */
+  | { t: 'cut' };
 
 export const MAX_ZOOM = 4;
 
@@ -69,6 +71,7 @@ export function parseCommand(m: any): Command | null {
   if (m?.t === 'watch' && typeof m.on === 'boolean') return { t: 'watch', on: m.on };
   if (m?.t === 'zoom' && m.v >= 1 && m.v <= MAX_ZOOM) return { t: 'zoom', v: m.v };
   if (m?.t === 'rec' && ['no', 'clip', 'full'].includes(m.v)) return { t: 'rec', v: m.v };
+  if (m?.t === 'cut') return { t: 'cut' };
   if (m?.t === 'sens' && ['bassa', 'media', 'alta'].includes(m.v)) return { t: 'sens', v: m.v };
   return null;
 }

@@ -26,6 +26,8 @@ declare class Guardia extends NativeModule<Events> {
   /** Zittisce l'allarme; se il problema resta, risuona dopo `ms`. */
   snooze(ms: number): void;
   setSound(name: 'carillon' | 'dindon' | 'gocce'): void;
+  /** Solo Android: in silenzioso l'allarme vibra soltanto. */
+  setFollowRinger(on: boolean): void;
   testAlarm(): void;
   buzz(): void;
   getAddresses(): string[];
@@ -33,6 +35,10 @@ declare class Guardia extends NativeModule<Events> {
   findOpen(hosts: string[], port: number, timeoutMs: number): Promise<string[]>;
   getBattery(): { level: number; charging: boolean };
   getVolume(): number;
+  /** Volume che usa l'allarme, da 0 a 1. Su Android è quello della sveglia. */
+  getAlarmVolume(): number;
+  /** Lo alza, dove il telefono lo permette, e restituisce quello nuovo. */
+  raiseAlarmVolume(): number;
 
   /** Falso dove il telefono non può registrare (per ora iPhone). */
   canRecord(): boolean;

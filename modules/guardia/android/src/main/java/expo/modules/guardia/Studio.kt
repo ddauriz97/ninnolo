@@ -185,6 +185,6 @@ class Lens : VideoFrameProcessor {
   private fun even(v: Float) = max(2, (v / 2).toInt() * 2)
 
   private companion object {
-    const val LONG_SIDE = 960f
+    const val LONG_SIDE = 1280f
   }
 }

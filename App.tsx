@@ -1,104 +1,166 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Appearance, Pressable, View } from 'react-native';
 import { useLocales } from 'expo-localization';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { followPhone, t } from './src/i18n';
 import { loadPairing } from './src/platform';
+import { useSettings } from './src/settings';
 import { BabyScreen } from './src/ui/BabyScreen';
+import { GuideScreen } from './src/ui/GuideScreen';
+import { InfoScreen } from './src/ui/InfoScreen';
 import { ParentScreen } from './src/ui/ParentScreen';
 import { RecordingsScreen } from './src/ui/RecordingsScreen';
 import { ScanScreen } from './src/ui/ScanScreen';
 import { SettingsScreen } from './src/ui/SettingsScreen';
-import { Button, Screen, T, useTheme } from './src/ui/kit';
-
-const PRIVACY_URL = 'https://github.com/ddauriz97/ninnolo/blob/main/PRIVACY.md';
+import { Art } from './src/ui/art';
+import { Logo } from './src/ui/icons';
+import { Button, Page, T, useTheme, useWide } from './src/ui/kit';
+import { version } from './src/version';
 
 /** Solo per le prove automatiche: nelle build normali non esiste. */
 const TEST_CODE = process.env.EXPO_PUBLIC_PROVA;
 
-type Route = { name: 'home' | 'baby' | 'scan' | 'recordings' | 'settings' } | { name: 'parent'; code: string };
+type Route =
+  | { name: 'home' | 'baby' | 'scan' | 'recordings' | 'settings' | 'guide' }
+  | { name: 'info'; from: 'home' | 'settings' }
+  | { name: 'parent'; code: string };
 
 export default function App() {
   // Se la lingua del telefono cambia, i testi cambiano senza interrompere l'ascolto.
   followPhone(useLocales());
+  const { theme } = useSettings();
+  useEffect(() => Appearance.setColorScheme(theme === 'auto' ? 'unspecified' : theme), [theme]);
   const [route, setRoute] = useState<Route>({ name: 'home' });
-  const home = () => setRoute({ name: 'home' });
+  const go = (name: 'home' | 'scan' | 'settings' | 'guide') => () => setRoute({ name });
+  const home = go('home');
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        {route.name === 'home' && (
-          <Screen>
-            <Home go={setRoute} />
-          </Screen>
-        )}
+        {route.name === 'home' && <Home go={setRoute} />}
         {route.name === 'baby' && <BabyScreen onExit={home} />}
         {route.name === 'scan' && (
           <ScanScreen onExit={home} onCode={(code) => setRoute({ name: 'parent', code })} />
         )}
-        {route.name === 'parent' && <ParentScreen code={route.code} onExit={home} />}
+        {route.name === 'parent' && <ParentScreen code={route.code} onExit={home} onRescan={go('scan')} />}
         {route.name === 'recordings' && <RecordingsScreen onExit={home} />}
-        {route.name === 'settings' && <SettingsScreen onExit={home} />}
+        {route.name === 'settings' && (
+          <SettingsScreen
+            onExit={home}
+            onGuide={go('guide')}
+            onInfo={() => setRoute({ name: 'info', from: 'settings' })}
+          />
+        )}
+        {route.name === 'guide' && <GuideScreen onExit={go('settings')} />}
+        {route.name === 'info' && <InfoScreen onExit={go(route.from)} />}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
-function Place(p: { title: string; detail: string; onPress: () => void }) {
+function Place(p: { art: 'baby' | 'me'; title: string; detail: string; onPress: () => void }) {
   const theme = useTheme();
+  const wide = useWide();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={p.onPress}
       style={({ pressed }) => ({
         flexGrow: 1,
-        minHeight: 132,
-        borderRadius: 16,
-        padding: 20,
-        justifyContent: 'flex-end',
-        gap: 4,
+        flexBasis: wide ? 0 : 'auto',
+        borderRadius: 22,
+        overflow: 'hidden',
         backgroundColor: theme.fill,
-        opacity: pressed ? 0.7 : 1,
+        opacity: pressed ? 0.75 : 1,
       })}
     >
-      <T v="place">{p.title}</T>
-      <T v="soft">{p.detail}</T>
+      <View style={{ flexGrow: 1, minHeight: 120 }}>
+        <Art name={p.art} />
+      </View>
+      <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 13 }}>
+        <T v="place">{p.title}</T>
+        <T v="soft">{p.detail}</T>
+      </View>
     </Pressable>
   );
 }
 
 function Home({ go }: { go: (r: Route) => void }) {
+  const theme = useTheme();
+  const wide = useWide();
   const [last, setLast] = useState<string | null>(null);
   useEffect(() => {
     loadPairing().then(setLast);
   }, []);
-  return (
+  const mark = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Logo size={40} color={theme.text} inside={theme.bg} />
+      <T v="place" accessibilityRole="header">
+        Ninnolo
+      </T>
+    </View>
+  );
+  const resume = last && (
+    <Button
+      icon="play"
+      label={t('resume')}
+      detail={t('resumeHint')}
+      onPress={() => go({ name: 'parent', code: last })}
+    />
+  );
+  const places = (
     <>
-      <T v="title" style={{ marginTop: 12 }}>
+      <T v="place" accessibilityRole="header">
         {t('where')}
       </T>
-      <View style={{ flexGrow: 1, gap: 12 }}>
-        <Place title={t('withBaby')} detail={t('withBabyHint')} onPress={() => go({ name: 'baby' })} />
-        <Place title={t('withMe')} detail={t('withMeHint')} onPress={() => go({ name: 'scan' })} />
+      <View style={{ flexGrow: 1, gap: 12, ...(wide && { flexDirection: 'row' as const }) }}>
+        <Place art="baby" title={t('withBaby')} detail={t('withBabyHint')} onPress={() => go({ name: 'baby' })} />
+        <Place art="me" title={t('withMe')} detail={t('withMeHint')} onPress={() => go({ name: 'scan' })} />
       </View>
-      <View style={{ gap: 12 }}>
-        {TEST_CODE && <Button label="PROVA" onPress={() => go({ name: 'parent', code: TEST_CODE })} />}
-        {last && <Button label={t('resume')} onPress={() => go({ name: 'parent', code: last })} />}
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Button grow plain label={t('recordings')} onPress={() => go({ name: 'recordings' })} />
-          <Button grow plain label={t('settings')} onPress={() => go({ name: 'settings' })} />
-        </View>
-      </View>
-      <T v="soft">{t('disclaimer')}</T>
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
-        style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
-      >
-        <T v="soft" style={{ textDecorationLine: 'underline' }}>
-          {t('privacy')}
-        </T>
-      </Pressable>
     </>
+  );
+  const rest = (
+    <>
+      {TEST_CODE && <Button plain label="PROVA" onPress={() => go({ name: 'parent', code: TEST_CODE })} />}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button grow plain label={t('recordings')} onPress={() => go({ name: 'recordings' })} />
+        <Button grow plain label={t('settings')} onPress={() => go({ name: 'settings' })} />
+      </View>
+      <View>
+        <T v="soft">{t('disclaimer')}</T>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => go({ name: 'info', from: 'home' })}
+          style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
+          <T v="soft" style={{ textDecorationLine: 'underline' }}>
+            {t('version', { version: version.full })}
+          </T>
+        </Pressable>
+      </View>
+    </>
+  );
+  return wide ? (
+    <Page
+      left={
+        <>
+          {mark}
+          {resume}
+          {rest}
+        </>
+      }
+      right={places}
+    />
+  ) : (
+    <Page
+      left={
+        <>
+          {mark}
+          {resume}
+          {places}
+          {rest}
+        </>
+      }
+    />
   );
 }

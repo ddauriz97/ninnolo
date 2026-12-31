@@ -22,7 +22,9 @@ final class Watchdog {
   private var snoozedUntil = 0.0
   private var silence: AVAudioPlayer?
   private var alarm: AVAudioPlayer?
-  private var testing = false
+  /// Prove dell'allarme in corso: il battito non le zittisce.
+  private var tests = 0
+  private var testing: Bool { tests > 0 }
   private var sound = "carillon"
 
   private static let closedId = "ninnolo.interrotto"
@@ -78,7 +80,7 @@ final class Watchdog {
     queue.async {
       self.lastBeat = self.now
       self.snoozedUntil = 0
-      if self.armed { self.hush() }
+      if self.armed && !self.testing { self.hush() }
     }
   }
 
@@ -100,11 +102,12 @@ final class Watchdog {
         try? AVAudioSession.sharedInstance().setActive(true)
       }
       self.hush()
-      self.testing = true
+      self.tests += 1
       self.ring()
       self.queue.asyncAfter(deadline: .now() + 4) {
-        self.testing = false
-        if !self.armed { self.hush() }
+        self.tests -= 1
+        // Se nel frattempo il collegamento è caduto davvero, l'allarme riparte da solo.
+        if !self.testing { self.hush() }
       }
       self.vibrate(times: 3)
     }

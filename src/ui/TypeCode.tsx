@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { TextInput } from 'react-native';
 import { CODE_LENGTH, parseCode } from '../core/code';
 import { Found, findBaby } from '../findBaby';
 import { TextKey, t } from '../i18n';
-import { Button, Notice, Screen, T, s, useTheme } from './kit';
+import { Back, Bar, Button, Head, Notice, Page, s, useTheme } from './kit';
 
 const PROBLEM: Record<Extract<Found, string>, TextKey> = {
   wrong: 'codeWrong',
@@ -38,25 +38,30 @@ export function TypeCode({ onCode, onExit }: { onCode: (c: string) => void; onEx
   };
 
   return (
-    <Screen>
-      <T v="title">{t('typeCode')}</T>
-      <T>{t('typeCodeHint')}</T>
-      <Field
-        value={text}
-        onChange={(v) => {
-          setText(v);
-          setProblem(null);
-          if (v !== text && v.length === CODE_LENGTH) search(v);
-        }}
-        editable={!busy}
-      />
-      {problem && <Notice>{t(problem)}</Notice>}
-      {/* Subito sotto il campo: più in basso li coprirebbe la tastiera, che su iPhone non ha Invio. */}
-      <View style={{ gap: 12 }}>
-        <Button label={busy ? t('searching') : t('connect')} onPress={() => search(text)} />
-        <Button label={t('back')} plain onPress={onExit} />
-      </View>
-    </Screen>
+    <Page
+      top={
+        <Bar>
+          <Back onPress={onExit} />
+        </Bar>
+      }
+      left={<Head title={t('typeCode')}>{t('typeCodeHint')}</Head>}
+      right={
+        <>
+          <Field
+            value={text}
+            onChange={(v) => {
+              setText(v);
+              setProblem(null);
+              if (v !== text && v.length === CODE_LENGTH) search(v);
+            }}
+            editable={!busy}
+          />
+          {problem && <Notice>{t(problem)}</Notice>}
+          {/* Subito sotto il campo: più in basso lo coprirebbe la tastiera, che su iPhone non ha Invio. */}
+          <Button label={busy ? t('searching') : t('connect')} onPress={() => search(text)} />
+        </>
+      }
+    />
   );
 }
 
@@ -79,8 +84,8 @@ function Field(p: { value: string; onChange: (t: string) => void; editable: bool
         {
           color: theme.text,
           backgroundColor: theme.fill,
-          borderRadius: 12,
-          minHeight: 72,
+          borderRadius: 14,
+          minHeight: 76,
           paddingHorizontal: 20,
           textAlign: 'center',
           fontVariant: ['tabular-nums'],

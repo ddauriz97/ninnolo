@@ -2,7 +2,7 @@
  * Diario della sessione: livelli sonori, rumori e filmati, con tempi in millisecondi
  * dall'inizio. I due telefoni hanno orologi diversi: così non serve confrontarli.
  */
-import { NoiseDetector, Sensitivity, toDb } from './noise';
+import { NoiseDetector, Sensitivity, THRESHOLD_DB, toDb } from './noise';
 
 export const SLOT_MS = 1000;
 /** Un rumore finisce dopo questa pausa di silenzio. */
@@ -167,6 +167,45 @@ export class LogMirror {
     if (Array.isArray(m.ev)) this.rev = m.rev;
     return true;
   }
+}
+
+/** Un rumore ancora senza il suo filmato, che arriva circa 20 secondi dopo la fine. */
+export function awaitsClip(log: LogData, e: NoiseEvent, waitMs = 25000): boolean {
+  if (log.segments.some((s) => s.kind === 'clip' && e.start >= s.start - 500 && e.start < s.end)) return false;
+  return log.levels.length * SLOT_MS - e.end < waitMs;
+}
+
+export type Loudness = 'soft' | 'medium' | 'loud';
+export const loudness = (peak: number): Loudness =>
+  peak >= THRESHOLD_DB.bassa ? 'loud' : peak >= THRESHOLD_DB.media ? 'medium' : 'soft';
+
+/** I numeri di una notte, in secondi. Dicono quanto è stata silenziosa, non quanto il bimbo ha dormito. */
+export function summary(log: LogData): { total: number; quiet: number; pause: number } {
+  const total = log.levels.length;
+  let noisy = 0;
+  let pause = 0;
+  let last = 0;
+  for (const e of log.events) {
+    const start = Math.min(total, e.start / 1000);
+    const end = Math.min(total, e.end / 1000);
+    noisy += Math.max(0, end - Math.max(start, last));
+    pause = Math.max(pause, start - last);
+    last = Math.max(last, end);
+  }
+  return { total, quiet: Math.max(0, total - noisy), pause: Math.max(pause, total - last) };
+}
+
+/** Tutta la notte in `n` barre: il livello più alto di ciascuna, e se contiene un rumore. */
+export function overview(log: LogData, n: number): { level: number; noisy: boolean }[] {
+  // Appena cominciato, ogni secondo ha la sua barra: il resto si riempie col tempo.
+  const step = Math.max(1, log.levels.length / n);
+  return Array.from({ length: n }, (_, i) => {
+    const from = Math.floor(i * step);
+    const to = Math.max(from + 1, Math.floor((i + 1) * step));
+    let level = 0;
+    for (let j = from; j < Math.min(to, log.levels.length); j++) level = Math.max(level, slotLevel(log.levels, j));
+    return { level, noisy: log.events.some((e) => e.end / 1000 >= from && e.start / 1000 < to) };
+  });
 }
 
 /** Il filmato migliore per un istante: prima quello già sul telefono. */

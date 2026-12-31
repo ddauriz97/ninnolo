@@ -60,9 +60,9 @@ export async function listSessions(): Promise<Summary[]> {
     if (!(d instanceof Directory)) continue;
     try {
       const saved = JSON.parse(await new File(d, 'diario.json').text()) as Saved;
-      // Sul telefono del genitore restano solo i filmati copiati.
-      saved.segments = saved.segments.filter((s) => isLocal(saved.id, s));
-      out.push({ saved, bytes: saved.segments.reduce((n, s) => n + s.bytes, 0) });
+      // Sul telefono del genitore i filmati non copiati restano in elenco: sono su quello del bimbo.
+      const here = saved.segments.filter((s) => isLocal(saved.id, s));
+      out.push({ saved, bytes: here.reduce((n, s) => n + s.bytes, 0) });
     } catch {
       // Cartella senza diario: sessione interrotta prima del primo salvataggio.
     }

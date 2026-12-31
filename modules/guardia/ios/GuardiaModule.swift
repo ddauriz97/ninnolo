@@ -30,6 +30,8 @@ public class GuardiaModule: Module {
     Function("beat") { Watchdog.shared.beat() }
     Function("snooze") { (ms: Int) in Watchdog.shared.snooze(seconds: Double(ms) / 1000) }
     Function("setSound") { (name: String) in Watchdog.shared.setSound(name) }
+    // iOS non dice alle app se l'interruttore del silenzioso è attivo: qui l'allarme suona sempre.
+    Function("setFollowRinger") { (_: Bool) in }
     Function("testAlarm") { Watchdog.shared.test() }
 
     // WebRTC su iPhone non dà accesso al microfono: per ora questo telefono non registra.
@@ -94,6 +96,13 @@ public class GuardiaModule: Module {
     }
 
     Function("getVolume") { () -> Double in
+      Double(AVAudioSession.sharedInstance().outputVolume)
+    }
+    Function("getAlarmVolume") { () -> Double in
+      Double(AVAudioSession.sharedInstance().outputVolume)
+    }
+    // Il volume di un iPhone lo cambia solo la persona, con i tasti.
+    Function("raiseAlarmVolume") { () -> Double in
       Double(AVAudioSession.sharedInstance().outputVolume)
     }
   }

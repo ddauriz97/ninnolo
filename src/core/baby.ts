@@ -6,7 +6,7 @@
  */
 import { Command, Heartbeat, IceQueue, RecordState, Rtc, on, parseCommand, parseJson, readStats } from './rtc';
 import { SessionLog } from './log';
-import { ReadChunk, answerGet } from './transfer';
+import { CHUNK, ReadChunk, answerGet } from './transfer';
 import { Message, SecureLine, SocketLike, randomId } from './protocol';
 
 const MAX_LISTENERS = 4;
@@ -64,6 +64,9 @@ export class BabySession {
   private lastDuration = -1;
   private lastGrowth: number;
   private lastNonZero: number;
+  /** Fin dove è stato mandato ogni filmato. */
+  private sent = new Map<string, number>();
+  private lastAsk = 0;
 
   constructor(private d: BabyDeps) {
     this.lastGrowth = this.lastNonZero = d.now();
@@ -114,6 +117,20 @@ export class BabySession {
     return [...this.conns]
       .filter((c) => c.joined)
       .map((c) => ({ id: c.id, name: c.name, connected: c.dc?.readyState === 'open' }));
+  }
+
+  /** Filmati dei rumori non ancora arrivati a un genitore; `asked` è l'ultima richiesta. */
+  get outgoing(): { left: number; bytes: number; asked: number } {
+    let left = 0;
+    let bytes = 0;
+    for (const s of this.d.log.segments) {
+      if (s.kind !== 'clip') continue;
+      const rest = Math.max(0, s.bytes - (this.sent.get(s.id) ?? 0));
+      if (!rest) continue;
+      left += rest;
+      bytes += s.bytes;
+    }
+    return { left, bytes, asked: this.lastAsk };
   }
 
   accept(socket: SocketLike) {
@@ -288,7 +305,10 @@ export class BabySession {
       const m = parseJson(e.data);
       const reply = m?.t === 'get' ? answerGet(m, this.d.log.segments, this.d.read) : null;
       try {
-        if (reply && files.readyState === 'open') files.send(reply);
+        if (!reply || files.readyState !== 'open') return;
+        files.send(reply);
+        this.lastAsk = this.d.now();
+        this.sent.set(m.s, Math.max(this.sent.get(m.s) ?? 0, m.o + CHUNK));
       } catch {}
     });
     this.addMic(c.pc);

@@ -1,6 +1,11 @@
 name: iPhone (TestFlight)
 on:
   workflow_dispatch:
+    inputs:
+      invia:
+        description: Invia a TestFlight (altrimenti compila soltanto)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -27,7 +32,8 @@ jobs:
       - run: npm ci
       - name: Numero di build
         run: |
-          jq --arg n "$GITHUB_RUN_NUMBER" '.expo.ios.buildNumber = $n' app.json > a.tmp
+          jq --arg n "$GITHUB_RUN_NUMBER" --arg d "$(date -u +%FT%TZ)" --arg c "${GITHUB_SHA::7}" \
+            '.expo.ios.buildNumber = $n | .expo.extra.date = $d | .expo.extra.commit = $c' app.json > a.tmp
           mv a.tmp app.json
       - name: Genera il progetto iOS
         run: |
@@ -50,7 +56,7 @@ jobs:
           codesign --force --sign - --entitlements ios/Ninnolo/Ninnolo.entitlements \
             "$RUNNER_TEMP/Ninnolo.xcarchive/Products/Applications/Ninnolo.app"
       - name: Invia a TestFlight
-        if: env.KEY_ID != ''
+        if: env.KEY_ID != '' && inputs.invia
         env:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |

@@ -33,6 +33,11 @@ jobs:
             sudo timeout 200 apt-get install -y -qq --no-install-recommends ffmpeg imagemagick >/dev/null && exit 0
           done
           exit 1
+      - name: Numero di versione
+        run: |
+          jq --argjson n "$GITHUB_RUN_NUMBER" --arg d "$(date -u +%FT%TZ)" --arg c "${GITHUB_SHA::7}" \
+            '.expo.android.versionCode = $n | .expo.extra.date = $d | .expo.extra.commit = $c' app.json > a.tmp
+          mv a.tmp app.json
       - run: npx expo prebuild --platform android --no-install
       - name: Compila
         working-directory: android

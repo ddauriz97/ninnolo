@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useEventListener } from 'expo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Sharing from 'expo-sharing';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { LogData, NoiseEvent, Segment, segmentAt } from '../core/log';
-import { clock, day, t } from '../i18n';
+import { t } from '../i18n';
 import { isLocal, segmentFile } from '../recordings';
-import { Button, Screen, T } from './kit';
+import { RUN_UP } from './Night';
+import { Back, Bar, Bare, Button, Link, Progress, T, useWide } from './kit';
 import { Timeline, TimelineHandle } from './Timeline';
 import { Zoomable } from './Zoomable';
 import { useBack } from './useBack';
 
-/** Quanto prima del rumore comincia la riproduzione. */
-const RUN_UP = 5000;
-
 /** Rivede una sessione, in corso o salvata, saltando da un rumore all'altro. */
 export function Review(p: {
-  title: string;
   log: LogData;
   startAt: number;
   /** Solo con il monitor attivo: prende il filmato dal telefono del bimbo. */
@@ -31,6 +29,7 @@ export function Review(p: {
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [aspect, setAspect] = useState(16 / 9);
   const at = useRef(p.startAt);
   /** Cambia a ogni richiesta: una copia arrivata tardi non fa partire il filmato sbagliato. */
   const request = useRef(0);
@@ -87,6 +86,9 @@ export function Review(p: {
   }, []);
   useBack(p.onExit);
 
+  useEventListener(player, 'videoTrackChange', ({ videoTrack: v }) => {
+    if (v?.size.width && v.size.height) setAspect(v.size.width / v.size.height);
+  });
   useEventListener(player, 'playingChange', (e) => setPlaying(e.isPlaying));
   useEventListener(player, 'timeUpdate', (e) => {
     if (!current || !player.playing) return;
@@ -107,29 +109,52 @@ export function Review(p: {
     if (current) await Sharing.shareAsync(segmentFile(log.id, current.id).uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4' });
   };
 
+  const wide = useWide();
+  const edges = useSafeAreaInsets();
   return (
-    <Screen fixed>
-      <View style={{ flex: 1, padding: 24, gap: 20 }}>
-        <T v="title">{p.title}</T>
-        <View style={{ flex: 1, minHeight: 160, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' }}>
-          {current?.video ? (
-            <Zoomable>
-              <VideoView player={player} nativeControls={false} contentFit="contain" style={{ flex: 1 }} />
-            </Zoomable>
-          ) : (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-              <T style={{ color: '#FFFFFF', textAlign: 'center' }}>
-                {!loading
-                  ? (message ?? (current ? t('transmitAudio') : ''))
-                  : p.progress
-                    ? t('fetchingAt', { percent: Math.round(p.progress * 100) })
-                    : t('fetching')}
-              </T>
-            </View>
-          )}
+    <Bare>
+      <View style={{ flex: 1 }}>
+        {current?.video ? (
+          <Zoomable free aspect={aspect} mapTop={edges.top + 64}>
+            <VideoView player={player} nativeControls={false} contentFit="contain" style={{ flex: 1 }} />
+          </Zoomable>
+        ) : (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+            <T style={{ textAlign: 'center' }}>
+              {!loading
+                ? (message ?? (current ? t('transmitAudio') : ''))
+                : p.progress
+                  ? t('fetchingAt', { percent: Math.round(p.progress * 100) })
+                  : t('fetching')}
+            </T>
+            {loading && !!p.progress && (
+              <View style={{ width: 220 }}>
+                <Progress value={p.progress} />
+              </View>
+            )}
+          </View>
+        )}
+        <View style={{ position: 'absolute', left: edges.left + 22, right: edges.right + 22, top: edges.top + 6 }}>
+          <Bar>
+            <Back label={p.exitLabel} onPress={p.onExit} />
+            {current && <Link label={t('share')} onPress={() => share().catch(() => {})} />}
+          </Bar>
         </View>
-        <Timeline ref={timeline} log={log} startAt={p.startAt} onPick={(to) => go(to, true)} onEvent={onEvent} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+      </View>
+      <View
+        style={{
+          paddingLeft: edges.left + 22,
+          paddingRight: edges.right + 22,
+          paddingTop: 10,
+          paddingBottom: edges.bottom + 14,
+          gap: 14,
+          ...(wide && { flexDirection: 'row' as const, alignItems: 'center' as const }),
+        }}
+      >
+        <View style={wide && { flex: 1 }}>
+          <Timeline ref={timeline} log={log} startAt={p.startAt} onPick={(to) => go(to, true)} onEvent={onEvent} />
+        </View>
+        <View style={[{ flexDirection: 'row', gap: 8 }, wide && { width: 380 }]}>
           <Button
             grow
             plain
@@ -151,13 +176,7 @@ export function Review(p: {
             onPress={() => jump(events.find((e) => e.start - RUN_UP > at.current + 500))}
           />
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button grow plain label={t('share')} disabled={!current} onPress={() => share().catch(() => {})} />
-          <Button grow plain label={p.exitLabel} onPress={p.onExit} />
-        </View>
       </View>
-    </Screen>
+    </Bare>
   );
 }
-
-export const sessionTitle = (log: LogData) => `${day(log.startedAt)}, ${clock(log.startedAt)}`;

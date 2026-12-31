@@ -36,7 +36,7 @@ Prima di registrare, avvisa chi si trova nella stanza.
 Ninnolo salva nell'archivio protetto del telefono:
 
 - un codice casuale, che il telefono del bimbo usa per riconoscere un telefono che si ricollega;
-- l'ultimo collegamento riuscito (indirizzo locale, porta e chiave), per il tasto «Riprendi l'ultimo ascolto»;
+- l'ultimo collegamento riuscito (indirizzo locale, porta e chiave), per il tasto «Riprendi l'ascolto»;
 - le tue scelte nelle Impostazioni e nelle schermate del monitor.
 
 Durante l'ascolto i due telefoni si scambiano anche la carica della batteria e il tipo di telefono. Questi dati non
@@ -104,7 +104,7 @@ Before recording, tell the people who are in the room.
 Ninnolo saves in the phone's protected storage:
 
 - a random code, which the baby's phone uses to recognise a phone that reconnects;
-- the last successful connection (local address, port and key), for the "Resume last session" button;
+- the last successful connection (local address, port and key), for the "Resume listening" button;
 - your choices in Settings and on the monitor screens.
 
 While listening, the two phones also exchange the battery level and the type of phone. This data is not saved.

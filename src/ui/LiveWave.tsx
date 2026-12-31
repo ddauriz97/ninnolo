@@ -29,7 +29,18 @@ interface Bar {
  * L'onda scorre a velocità costante sul thread della grafica, qualunque cosa stia facendo
  * il resto dell'app. JavaScript aggiunge solo barre nuove, oltre il bordo destro.
  */
-export function LiveWave({ feed, threshold }: { feed: LevelFeed; threshold?: number }) {
+export function LiveWave({
+  feed,
+  threshold,
+  height = 120,
+  overVideo,
+}: {
+  feed: LevelFeed;
+  threshold?: number;
+  height?: number;
+  /** Sopra il video: barre chiare, gialle dove c'è rumore. */
+  overVideo?: boolean;
+}) {
   const t = useTheme();
   const [width, setWidth] = useState(0);
   const [bars, setBars] = useState<Bar[]>([]);
@@ -71,26 +82,35 @@ export function LiveWave({ feed, threshold }: { feed: LevelFeed; threshold?: num
       accessible
       accessibilityLabel={text('wave')}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ height: 120, overflow: 'hidden' }}
+      style={{ height, overflow: 'hidden' }}
     >
       <Animated.View style={[{ position: 'absolute', left: width, top: 0, bottom: 0, width: 1 }, moving]}>
         {bars.map((b) => {
           const loud = threshold === undefined ? b.level > 0 : toDb(b.level) >= threshold;
-          return <BarView key={b.id} x={b.x} level={b.level} color={loud ? t.text : t.line} />;
+          return (
+            <BarView
+              key={b.id}
+              x={b.x}
+              level={b.level}
+              room={height}
+              color={overVideo ? (loud && threshold !== undefined ? t.accent : '#FFFFFFB0') : loud ? t.text : t.line}
+            />
+          );
         })}
       </Animated.View>
     </View>
   );
 }
 
-const BarView = memo(function BarView({ x, level, color }: { x: number; level: number; color: string }) {
-  const height = 4 + ((Math.max(-60, toDb(level)) + 60) / 60) * 116;
+const BarView = memo(function BarView(p: { x: number; level: number; room: number; color: string }) {
+  const { x, level, room, color } = p;
+  const height = 4 + ((Math.max(-60, toDb(level)) + 60) / 60) * (room - 4);
   return (
     <View
       style={{
         position: 'absolute',
         left: x,
-        top: 60 - height / 2,
+        top: (room - height) / 2,
         width: 4,
         height,
         borderRadius: 2,

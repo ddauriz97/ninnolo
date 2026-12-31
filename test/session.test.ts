@@ -178,6 +178,10 @@ it('fermato sul telefono del bimbo: stato chiaro e niente battito', async () => 
   b.stopTicks();
   b.s.stop();
   await until(() => !p.s.healthy(), 5000, 'fermato');
+  // Resta «fermato» anche mentre prova a ricollegarsi: è da qui che parte il conto prima dell'allarme.
+  await sleep(6000);
+  expect(p.s.state).toBe('stopped');
+  expect(p.s.stoppedAt).toBeGreaterThan(Date.now() - 12000);
 }, 30000);
 
 function fakeCamera() {
@@ -271,12 +275,15 @@ it('filmati: copia identica, e riprende dopo una caduta senza toccare il battito
   b.log.addSegment({ id: 'f1', kind: 'clip', start: 0, end: 9000, bytes: data.length, video: true });
   await until(() => p.s.log.data?.segments.length === 1, 4000, 'elenco');
   const seg = p.s.log.data!.segments[0]!;
+  expect(b.s.outgoing).toMatchObject({ left: data.length, bytes: data.length });
   const started = Date.now();
   const done = p.s.downloads.get(seg, true);
   await until(() => (p.got.get('f1')?.length ?? 0) > 500_000, 9000, 'in corso');
   (b.s as any).conns.forEach((c: any) => c.pc.close());
   expect(await done).toBe(true);
   expect(p.got.get('f1')!.equals(data)).toBe(true);
+  expect(b.s.outgoing.left).toBe(0);
+  expect(Date.now() - b.s.outgoing.asked).toBeLessThan(5000);
   console.log('6 MB con caduta in', Date.now() - started, 'ms');
   b.log.removeSegments(new Set(['f1']));
   b.log.addSegment({ ...seg, id: 'f2' });
@@ -292,6 +299,7 @@ it('comandi: arrivano solo quelli validi', async () => {
   p.s.command({ t: 'zoom', v: 3 });
   p.s.command({ t: 'zoom', v: 99 });
   p.s.command({ t: 'rec', v: 'full' });
+  p.s.command({ t: 'cut' });
   await sleep(500);
-  expect(b.commands).toEqual([{ t: 'zoom', v: 3 }, { t: 'rec', v: 'full' }]);
+  expect(b.commands).toEqual([{ t: 'zoom', v: 3 }, { t: 'rec', v: 'full' }, { t: 'cut' }]);
 }, 20000);

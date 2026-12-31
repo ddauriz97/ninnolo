@@ -27,12 +27,13 @@ Ninnolo trasforma due telefoni in un baby monitor. Uno resta nella stanza del bi
 
 COME FUNZIONA
 • Metti i due telefoni sulla stessa Wi-Fi, oppure usa l'hotspot di uno dei due.
-• Nella stanza tocca «Con il bimbo»: compare un codice QR.
+• Nella stanza tocca «Con il bimbo», inquadra la culla e tocca «Collega l'altro telefono»: compare un codice QR.
 • Sull'altro telefono tocca «Con me» e inquadra il codice. Senza fotocamera puoi scrivere 8 cifre.
-• Quando leggi «In ascolto» puoi bloccare il tuo telefono: l'audio continua.
+• Quando leggi «Nessun rumore» sei in ascolto e puoi bloccare il tuo telefono: l'audio continua.
 
 TI AVVISA SE QUALCOSA NON VA
 • Se l'audio manca per 10 secondi il tuo telefono suona e vibra, e intanto prova a ricollegarsi. Puoi scegliere anche 20 o 30 secondi.
+• Se fermi tu il monitor nella stanza, hai 2 minuti per smettere anche sull'altro telefono prima che suoni.
 • L'allarme comincia piano e cresce: scegli tra tre suoni.
 • Ti dice se il microfono del bimbo si è fermato o se il suo telefono si sta scaricando.
 • Se il video si blocca te lo dice, invece di mostrarti un'immagine vecchia.
@@ -40,8 +41,8 @@ TI AVVISA SE QUALCOSA NON VA
 DECIDI TU COSA SENTIRE
 • Audio, vibrazione o entrambi. Puoi togliere l'audio con un tocco: l'allarme suona comunque.
 • La vibrazione parte con rumori lievi, medi o forti: scegli tu.
-• La cronologia mostra quando ci sono stati rumori.
-• Lo zoom della fotocamera arriva a 4×.
+• L'elenco della notte mostra quando ci sono stati rumori e la pausa più lunga.
+• Tocca due volte il video per ingrandire, poi trascina per spostarti.
 • Video e audio, oppure solo audio.
 • Fino a 4 telefoni in ascolto insieme.
 • Lo schermo nella stanza diventa nero da solo, così il video continua senza fare luce.
@@ -88,17 +89,17 @@ neonato,bimbo,bebè,telecamera,pianto,nanna,culla,cameretta,genitori,wifi,ascolt
 Ninnolo is a baby monitor that connects two devices on the same local network. There is no account and no server.
 
 HOW TO TEST (two devices on the same Wi-Fi, or one connected to the other's hotspot)
-1. Device A: open the app, tap "With the baby", allow microphone and camera. A QR code appears.
+1. Device A: open the app, tap "With the baby", allow microphone and camera, then tap "Connect the other phone". A QR code appears.
 2. Device B: open the app, tap "With me", allow camera, scan the code on device A, allow Local Network.
    Without a camera: tap "Type the code" and enter the 8 digits shown under the QR code.
-3. Device B shows "Listening": you hear and see the room.
+3. Device B shows "No noise" or "There is noise": you hear and see the room.
 4. Lock device B: audio continues.
 5. Turn off Wi-Fi on device A: after about 10 seconds device B sounds an alarm.
 
 If the Wi-Fi blocks connections between devices (guest or corporate networks), use a Personal Hotspot.
 
 BACKGROUND AUDIO
-Device A records the room and device B plays it for hours with the screen locked. Audio is the purpose of the app and runs for the whole session. It stops when the user taps "Stop" or "Stop listening".
+Device A records the room and device B plays it for hours with the screen locked. Audio is the purpose of the app and runs for the whole session. It stops when the user holds "Stop" on either device.
 
 TIME SENSITIVE NOTIFICATION
 Device B schedules one local notification that is only delivered if the app is closed while listening, so a sleeping parent knows the monitor has stopped.
@@ -119,7 +120,7 @@ PNG o JPEG, senza trasparenza, da 1 a 10 per formato.
 | iPhone 6,9" | 1320 × 2868 | Consigliato |
 | iPad 13" | 2064 × 2752 oppure 2048 × 2732 | Sì, perché l'app funziona su iPad |
 
-Già pronti, nell'ordine in cui caricarli:
+**Da rifare**: quelli pronti mostrano la grafica della versione 1.0.
 
 - `store/screenshots/iphone-6.3/`: 1206 × 2622
 - `store/screenshots/ipad-13/`: 2048 × 2732
