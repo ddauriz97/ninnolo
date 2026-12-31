@@ -455,6 +455,10 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     shot('fermato');
     expect(pid(), 'chiusa tornando, monitor fermato').toBe(first);
     expect(notes()).not.toContain('channel=interrotto');
+    // La libreria non chiude più l'app per un errore, ma qui non ce ne devono proprio essere.
+    const failed = adb('logcat', '-d', '-s', 'WebRTCModule:E').toString();
+    console.log('errori WebRTC:', failed.slice(0, 3000));
+    expect(failed).not.toContain('WebRTC call failed');
     await tapAt(540, 2048);
     await sleep(2000);
     shot('fine');

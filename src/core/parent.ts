@@ -226,6 +226,8 @@ export class ParentSession {
       full: false,
     };
     this.link = l;
+    // Una lettura rimasta senza risposta sul vecchio collegamento non deve fermare quelle nuove.
+    this.polling = false;
     // Prova tutti gli indirizzi insieme: vince il primo che dimostra di avere la chiave.
     for (const host of this.d.pairing.addresses) {
       const nonce = randomId();

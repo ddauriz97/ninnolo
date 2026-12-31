@@ -1,5 +1,34 @@
+diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/ThreadUtils.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/ThreadUtils.java
+index 36106aa..b0dbaf6 100644
+--- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/ThreadUtils.java
++++ b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/ThreadUtils.java
+@@ -1,5 +1,7 @@
+ package com.oney.WebRTCModule;
+ 
++import android.util.Log;
++
+ import java.util.concurrent.Callable;
+ import java.util.concurrent.ExecutorService;
+ import java.util.concurrent.Executors;
+@@ -26,7 +28,15 @@ final class ThreadUtils {
+      * @param runnable
+      */
+     public static void runOnExecutor(Runnable runnable) {
+-        executor.execute(runnable);
++        executor.execute(() -> {
++            try {
++                runnable.run();
++            } catch (RuntimeException e) {
++                // Ninnolo: un errore qui chiuderebbe l'app mentre si ascolta. Se il collegamento non va
++                // più, se ne accorge il genitore: si ricollega e, se non basta, suona l'allarme.
++                Log.e("WebRTCModule", "WebRTC call failed", e);
++            }
++        });
+     }
+ 
+     /**
 diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
-index d3bfe07..b19f446 100644
+index d3bfe07..24d69d1 100644
 --- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
 +++ b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
 @@ -104,7 +104,13 @@ public class WebRTCModule extends ReactContextBaseJavaModule {
@@ -16,6 +45,25 @@ index d3bfe07..b19f446 100644
                             .setAudioDeviceModule(adm)
                             .setVideoEncoderFactory(encoderFactory)
                             .setVideoDecoderFactory(decoderFactory)
+@@ -1355,6 +1361,18 @@ public class WebRTCModule extends ReactContextBaseJavaModule {
+             PeerConnectionObserver pco = mPeerConnectionObservers.get(id);
+             if (pco == null || pco.getPeerConnection() == null) {
+                 Log.d(TAG, "peerConnectionDispose() peerConnection is null");
++                return;
++            }
++            // Ninnolo: con l'app in secondo piano la schermata non si aggiorna e il video resta in un
++            // MediaStream. Se la traccia si libera prima di toglierla da lì, liberare lo stream chiude l'app.
++            for (MediaStream stream : localStreams.values()) {
++                for (MediaStreamTrack track : pco.remoteTracks.values()) {
++                    if (track instanceof VideoTrack && stream.videoTracks.contains(track)) {
++                        stream.removeTrack((VideoTrack) track);
++                    } else if (track instanceof AudioTrack && stream.audioTracks.contains(track)) {
++                        stream.removeTrack((AudioTrack) track);
++                    }
++                }
+             }
+             pco.dispose();
+             mPeerConnectionObservers.remove(id);
 diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCView.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCView.java
 index 01c82d2..df71d1d 100644
 --- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCView.java

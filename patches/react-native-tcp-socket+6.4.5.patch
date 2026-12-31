@@ -1,0 +1,86 @@
+diff --git a/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java b/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java
+index 34a8dda..295d0e1 100644
+--- a/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java
++++ b/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java
+@@ -15,6 +15,7 @@ import java.security.GeneralSecurityException;
+ import java.util.Arrays;
+ import java.util.concurrent.ExecutorService;
+ import java.util.concurrent.Executors;
++import java.util.concurrent.RejectedExecutionException;
+ 
+ import javax.net.ssl.SSLSocket;
+ import javax.net.ssl.SSLSocketFactory;
+@@ -147,7 +148,11 @@ class TcpSocketClient extends TcpSocket {
+ 
+     public void startListening() {
+         receiverTask = new TcpReceiverTask(this, receiverListener);
+-        listenExecutor.execute(receiverTask);
++        try {
++            listenExecutor.execute(receiverTask);
++        } catch (RejectedExecutionException e) {
++            // Ninnolo: chiuso prima ancora di cominciare ad ascoltare.
++        }
+     }
+ 
+     /**
+@@ -156,7 +161,7 @@ class TcpSocketClient extends TcpSocket {
+      * @param data data to be sent
+      */
+     public void write(final int msgId, final byte[] data) {
+-        writeExecutor.execute(new Runnable() {
++        final Runnable task = new Runnable() {
+             @Override
+             public void run() {
+                 final Socket s = socket;
+@@ -172,7 +177,12 @@ class TcpSocketClient extends TcpSocket {
+                     receiverListener.onError(getId(), e);
+                 }
+             }
+-        });
++        };
++        try {
++            writeExecutor.execute(task);
++        } catch (RejectedExecutionException e) {
++            receiverListener.onError(getId(), new IOException("Attempted to write to closed socket"));
++        }
+     }
+ 
+     public ReadableMap getPeerCertificate() {
+@@ -187,6 +197,9 @@ class TcpSocketClient extends TcpSocket {
+      * Shuts down the receiver task, closing the socket.
+      */
+     public void destroy() {
++        // Ninnolo: ogni collegamento lasciava due thread accesi, e una notte ne fa tanti.
++        listenExecutor.shutdown();
++        writeExecutor.shutdown();
+         try {
+             // close the socket
+             if (socket != null && !socket.isClosed()) {
+diff --git a/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketModule.java b/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketModule.java
+index 121edb4..0768a4a 100644
+--- a/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketModule.java
++++ b/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketModule.java
+@@ -140,8 +140,9 @@ public class TcpSocketModule extends ReactContextBaseJavaModule {
+         executorService.execute(new Runnable() {
+             @Override
+             public void run() {
+-                TcpSocketClient socketClient = getTcpClient(cId);
+-                socketClient.destroy();
++                // Ninnolo: un collegamento mai nato non ha niente da chiudere; l'errore chiuderebbe l'app.
++                TcpSocket socket = socketMap.get(cId);
++                if (socket instanceof TcpSocketClient) ((TcpSocketClient) socket).destroy();
+             }
+         });
+     }
+@@ -158,8 +159,9 @@ public class TcpSocketModule extends ReactContextBaseJavaModule {
+         executorService.execute(new Runnable() {
+             @Override
+             public void run() {
+-                TcpSocketServer socketServer = getTcpServer(cId);
+-                socketServer.close();
++                TcpSocket socket = socketMap.get(cId);
++                if (!(socket instanceof TcpSocketServer)) return;
++                ((TcpSocketServer) socket).close();
+                 socketMap.remove(cId);
+             }
+         });
