@@ -234,7 +234,8 @@ export async function startParent(
 
   /** Avvisa secondo le scelte: vibrazione, e notifica se l'app non è davanti. */
   const warn = (title: 'noticeCry' | 'noticeTitle' | 'noticeMove') => {
-    if (vibrate) guardia.buzz();
+    // Un movimento non si sente: vibra anche per chi ha scelto solo l'audio.
+    if (vibrate || title === 'noticeMove') guardia.buzz();
     if (getSettings().notice && AppState.currentState !== 'active')
       guardia.notice(t('noticeSetting'), t(title), t('noticeBody', { time: clock(now()) }));
   };

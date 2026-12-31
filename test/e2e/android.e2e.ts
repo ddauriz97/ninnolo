@@ -209,6 +209,13 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   await tapAt(300, 560);
   await sleep(1500);
   shot('sessione-bimbo');
+  // In arabo tutto si specchia, compresa la parte piena degli interruttori.
+  sh(`am force-stop ${APP}; cmd locale set-app-locales ${APP} --user 0 --locales ar`);
+  sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
+  await tap('مع الطفل');
+  await sleep(4000);
+  shot('arabo');
+  sh(`am force-stop ${APP}; cmd locale set-app-locales ${APP} --user 0 --locales it-IT`);
   expect(crashes()).not.toContain(APP);
 });
 
