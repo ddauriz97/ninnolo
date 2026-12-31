@@ -47,7 +47,7 @@ jobs:
           cd ios && pod install
       # L'archivio non è firmato: così non si crea un certificato nuovo a ogni build.
       # La firma avviene all'invio, con il certificato gestito da Apple.
-      # La memoria di Xcode evita di compilare più volte le stesse cose nella stessa corsa: 4 minuti invece di 10.
+      # La memoria di Xcode evita di compilare più volte le stesse cose nella stessa corsa: da 4 a 6 minuti invece di 10-12.
       # Conservarla tra una corsa e l'altra non accelera, e pesa più di 1 GB.
       - name: Compila
         run: |
