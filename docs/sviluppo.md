@@ -32,8 +32,11 @@ modelli chiudono le app in background.
 ## Creare l'APK Android
 
 1. Carica questi file in un repository GitHub, ramo `main`.
-2. Apri **Actions > APK Android**. Parte da solo a ogni modifica.
+2. Apri **Actions > APK Android**. Parte da solo a ogni modifica dell'app; testi e immagini del negozio non lo fanno partire.
 3. A fine build scarica `ninnolo-apk` da **Artifacts**.
+
+Le compilazioni riusano il lavoro delle precedenti (Gradle e ccache, in `.github/actions/android`). La versione per
+Google Play riparte invece da capo, con tutti i controlli.
 
 L'APK è firmato con la chiave di prova pubblica di React Native. Va bene per i tuoi telefoni, non per darlo ad altri.
 La versione per il Play Store si crea con **Actions > Google Play**, firmata con una chiave tua: i passi sono in

@@ -1,0 +1,39 @@
+name: Preparazione Android
+description: Java, e il lavoro già fatto dalle compilazioni precedenti (Gradle e C++)
+inputs:
+  cpu:
+    description: Processori per cui si compila; ognuno ha la sua memoria
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+    # Tiene le librerie scaricate e il codice Java e Kotlin già compilato.
+    - uses: gradle/actions/setup-gradle@v4
+    - name: ccache
+      shell: bash
+      run: |
+        for i in 1 2 3; do
+          command -v ccache >/dev/null && break
+          sudo timeout 150 apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=3 update -qq || true
+          sudo timeout 150 apt-get install -y -qq --no-install-recommends ccache >/dev/null || true
+        done
+        if ! command -v ccache; then echo "Senza ccache: si compila tutto da capo"; exit 0; fi
+        {
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          echo "CCACHE_DIR=$HOME/.cache/ccache"
+          echo "CCACHE_MAXSIZE=1G"
+          echo "CCACHE_COMPILERCHECK=content"
+          # npm riscrive le date dei file a ogni corsa: conta solo il contenuto.
+          echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime"
+        } >> "$GITHUB_ENV"
+    # Il codice C++ già compilato: Gradle da solo lo rifarebbe ogni volta.
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ccache
+        key: ccache-android-${{ inputs.cpu }}-${{ github.run_id }}
+        restore-keys: ccache-android-${{ inputs.cpu }}-
