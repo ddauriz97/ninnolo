@@ -1,4 +1,5 @@
 import { Linking, Platform, Share, View } from 'react-native';
+import guardia from '../../modules/guardia';
 import { language, t } from '../i18n';
 import { version } from '../version';
 import { Logo } from './icons';
@@ -49,7 +50,7 @@ export function InfoScreen({ onExit }: { onExit: () => void }) {
         </List>
       }
       footer={
-        <Button plain label={t('shareDetails')} onPress={() => Share.share({ message: details.join('\n') }).catch(() => {})} />
+        <Button plain label={t('shareDetails')} onPress={() => Share.share({ message: [...details, ...guardia.lastExits()].join('\n') }).catch(() => {})} />
       }
     />
   );

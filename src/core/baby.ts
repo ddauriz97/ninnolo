@@ -55,6 +55,8 @@ export interface BabyDeps {
   onSay?(pcm: string): void;
   /** Un pezzo della registrazione del genitore; restituisce la risposta. */
   onVoice?(m: any): string | null;
+  /** Un genitore con il codice giusto si sta collegando; non ha ancora ricevuto niente. */
+  onJoin?(): void;
   onCommand(c: Exclude<Command, { t: 'watch' }>): void;
   /** Chiamata a ogni misura; `noisy` è vero finché c'è rumore. */
   onLevel(noisy: boolean): void;
@@ -275,6 +277,7 @@ export class BabySession {
         return;
       }
       c.joined = true;
+      this.d.onJoin?.();
       this.offer(c).catch(() => this.drop(c));
     } else if (m.t === 'answer' && c.pc) {
       c.pc

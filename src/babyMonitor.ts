@@ -100,7 +100,8 @@ export async function startBaby(
     const codes = new CodeHost({ now: Date.now, pairing: () => code });
     let codesOpen = false;
     const log = new SessionLog(`s${randomId(9)}`, Date.now(), getSettings().sensitivity);
-    const folder = openSession(log.id);
+    /** Vuota finché non si collega il primo genitore: prima si inquadra soltanto, e non si registra. */
+    let folder = '';
     let zoom = 1;
     let light = false;
     let talkedAt = 0;
@@ -163,7 +164,14 @@ export async function startBaby(
     let handover: { since: number; bytes: number; done: (ok: boolean) => void } | null = null;
     let handoverAt = 0;
     const applyRecord = () =>
-      guardia.record(folder, full ? 'no' : getSettings().record, BEFORE_MS, AFTER_MS);
+      guardia.record(folder, full || !folder ? 'no' : getSettings().record, BEFORE_MS, AFTER_MS);
+    /** Diario e filmati cominciano qui, e da qui continuano anche se il collegamento cade. */
+    const begin = () => {
+      if (folder) return;
+      log.restart(Date.now());
+      folder = openSession(log.id);
+      applyRecord();
+    };
     const setRecord = (mode: RecordMode) => {
       setSetting('record', mode);
       applyRecord();
@@ -220,7 +228,6 @@ export async function startBaby(
       saveSession('baby', log.toData());
     });
     checkSpace();
-    applyRecord();
     // Si esegue per ultima: la chiusura dei file aggiunge gli ultimi filmati al diario.
     undo.push(() => {
       guardia
@@ -228,7 +235,7 @@ export async function startBaby(
         .catch(() => {})
         .then(() => {
           segments.remove();
-          if (log.levels.length > 5) saveSession('baby', log.toData());
+          if (folder && log.levels.length > 5) saveSession('baby', log.toData());
         });
     });
 
@@ -252,6 +259,7 @@ export async function startBaby(
         return echo.clean(level, guardia.playLevel());
       },
       crying: () => (score < 0 ? null : score >= CRY),
+      onJoin: begin,
       onSay: (pcm) => {
         talkedAt = Date.now();
         guardia.say(pcm);
@@ -325,7 +333,7 @@ export async function startBaby(
       followHandover();
       if (ticks % 60 === 0) {
         checkSpace();
-        if (ticks - saved >= 60) saveSession('baby', log.toData());
+        if (folder && ticks - saved >= 60) saveSession('baby', log.toData());
         saved = ticks;
       }
     });

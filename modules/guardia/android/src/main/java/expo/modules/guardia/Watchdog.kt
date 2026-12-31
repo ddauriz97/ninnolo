@@ -94,6 +94,14 @@ object Watchdog {
     }
   }
 
+  /** L'ascolto è finito apposta: da qui il silenzio è voluto. */
+  fun disarm() {
+    handler.post {
+      armed = false
+      if (tests == 0) hush()
+    }
+  }
+
   fun beat() {
     handler.post {
       lastBeat = SystemClock.elapsedRealtime()

@@ -8,7 +8,7 @@ Per ogni coppia di telefoni: Android/Android, iPhone/iPhone, iPhone in camera co
 - [ ] 3 ore a schermi bloccati, con audio sempre presente
 - [ ] Wi-Fi spenta sul telefono del bimbo: allarme entro circa 15 secondi, poi ritorno da solo
 - [ ] Modalità aereo sul telefono del genitore: allarme
-- [ ] App chiusa dalle recenti, su ciascun telefono: avviso al genitore
+- [ ] App chiusa dalle recenti: dal telefono del genitore suona l'allarme scelto in Ninnolo; da quello del bimbo resta in silenzio e suona quello del genitore
 - [ ] Telefonata in arrivo sul telefono del bimbo: allarme, poi ripresa
 - [ ] Video: diretta, cambio fotocamera, schermo oscurato per 2 ore, temperatura del telefono in carica
 - [ ] Blocco e sblocco del telefono del bimbo: il video va in pausa e poi riparte, l'audio non si ferma

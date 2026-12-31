@@ -26,6 +26,8 @@ final class Watchdog {
   private var tests = 0
   private var testing: Bool { tests > 0 }
   private var sound = "carillon"
+  /// Il file già pronto per l'avviso di chiusura.
+  private var savedSound = ""
 
   private static let closedId = "ninnolo.interrotto"
   private static let noiseId = "ninnolo.rumore"
@@ -74,6 +76,15 @@ final class Watchdog {
       self.lastBeat = self.now
       self.snoozedUntil = 0
       self.armed = true
+    }
+  }
+
+  /// L'ascolto è finito apposta: da qui il silenzio è voluto.
+  func disarm() {
+    queue.async {
+      self.armed = false
+      if !self.testing { self.hush() }
+      self.cancelClosedWarning()
     }
   }
 
@@ -199,13 +210,34 @@ final class Watchdog {
     let content = UNMutableNotificationContent()
     content.title = translated("monitor_closed", "Monitor interrupted")
     content.body = translated("monitor_closed_hint", "Ninnolo has closed. Tap to reopen it.")
-    content.sound = .default
+    content.sound = closedSound()
     content.interruptionLevel = .timeSensitive
     UNUserNotificationCenter.current().add(
       UNNotificationRequest(
         identifier: Watchdog.closedId,
         content: content,
         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)))
+  }
+
+  /// Il suono scelto in Ninnolo: iOS lo cerca in Library/Sounds e lo accetta fino a 30 secondi.
+  private func closedSound() -> UNNotificationSound {
+    let name = "allarme-\(sound).wav"
+    if savedSound != name {
+      do {
+        let folder = try FileManager.default
+          .url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+          .appendingPathComponent("Sounds", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let once = Watchdog.melody(sound)
+        let times = max(1, 28 * Watchdog.rate / once.count)
+        let long = [[Double]](repeating: once, count: times).flatMap { $0 }
+        try Watchdog.wav(long).write(to: folder.appendingPathComponent(name), options: .atomic)
+        savedSound = name
+      } catch {
+        return .default
+      }
+    }
+    return UNNotificationSound(named: UNNotificationSoundName(name))
   }
 
   // MARK: - Rumori

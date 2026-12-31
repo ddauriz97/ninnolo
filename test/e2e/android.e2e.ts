@@ -102,6 +102,10 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   await tap('Con il bimbo');
   await sleep(5000);
   shot('bimbo-inquadra');
+  // Finché nessuno si collega non si registra e non nasce nessuna sessione.
+  const saved = () => sh(`find /data/data/${APP}/files -name "*.mp4" -o -name "diario.json"`).trim();
+  await sleep(4000);
+  expect(saved()).toBe('');
   await tap('Collega l’altro telefono');
   let code: string | null = null;
   await until(() => {
@@ -110,6 +114,7 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     return !!code;
   }, 60000, 'QR');
   shot('bimbo-qr');
+  expect(saved()).toBe('');
   const pairing = { ...decodePairing(code!)!, addresses: ['127.0.0.1'] };
   const got = new Map<string, Buffer>();
   const fine: number[][] = [];
@@ -378,7 +383,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     await sleep(3000);
     sh('input keyevent 26; wm dismiss-keyguard');
     await sleep(2000);
-    const alarm = () => sh('dumpsys audio | grep -i "USAGE_ALARM" | head -3');
+    const alarm = () => sh('dumpsys audio | grep -i "USAGE_ALARM" | head -5');
     // Cade il collegamento: l'allarme suona dopo 10 secondi, poi si torna in ascolto da soli.
     down = true;
     (b as any).conns.forEach((c: any) => c.pc?.close());
@@ -403,6 +408,22 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     shot('salvato');
     amp = 0.002;
     await tap('Fine');
+    await tap('PROVA');
+    await sleep(9000);
+    expect(b.listeners.some((l) => l.connected)).toBe(true);
+    // Android chiude l'app mentre si ascolta: suona l'allarme scelto in Ninnolo, non la sveglia del telefono.
+    sh('input keyevent 3');
+    await sleep(2000);
+    sh(`kill -9 $(pidof ${APP})`);
+    const notes = () => sh('dumpsys notification --noredact');
+    await until(() => notes().includes('interrotto-carillon'), 30000, 'avviso di chiusura');
+    await sleep(2000);
+    shot('app-chiusa');
+    console.log('chiusura:', notes().split('\n').filter((l) => /interrotto|allarme_/.test(l)).slice(0, 6).join('\n'), alarm());
+    expect(notes()).toContain('raw/allarme_carillon');
+    await until(() => alarm().includes('started'), 5000, 'suono di chiusura');
+    await sleep(4000);
+    sh(`monkey --pct-syskeys 0 -p ${APP} 1`);
     await tap('PROVA');
     await sleep(9000);
     expect(b.listeners.some((l) => l.connected)).toBe(true);

@@ -1,11 +1,14 @@
 package expo.modules.guardia
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Build
 import android.util.Base64
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -15,6 +18,9 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.ceil
 
 class GuardiaModule : Module() {
@@ -26,6 +32,7 @@ class GuardiaModule : Module() {
     Events("onTick", "onAlarm", "onSegment", "onCapture")
 
     OnCreate {
+      GuardiaService.clearSeen(context)
       Watchdog.onTick = { sendEvent("onTick", emptyMap<String, Any>()) }
       Watchdog.onAlarm = { active -> sendEvent("onAlarm", mapOf("active" to active)) }
       Voice.onCapture = { pcm, level -> sendEvent("onCapture", mapOf("pcm" to pcm, "level" to level)) }
@@ -51,6 +58,9 @@ class GuardiaModule : Module() {
       Watchdog.onAlarm = null
     }
 
+    // Con l'app davanti l'avviso di chiusura non serve più.
+    OnActivityEntersForeground { GuardiaService.clearSeen(context) }
+
     Function("start") { role: String, title: String, text: String ->
       GuardiaService.start(context, role, title, text)
       if (role == "baby") Ear.open(context)
@@ -64,11 +74,25 @@ class GuardiaModule : Module() {
       GuardiaService.stop(context)
     }
 
-    Function("arm") { ms: Int -> Watchdog.arm(ms.toLong()) }
+    Function("arm") { ms: Int ->
+      Watchdog.arm(ms.toLong())
+      GuardiaService.setListening(context, true)
+    }
+    Function("disarm") {
+      Watchdog.disarm()
+      GuardiaService.setListening(context, false)
+    }
     Function("beat") { Watchdog.beat() }
     Function("snooze") { ms: Int -> Watchdog.snooze(ms.toLong()) }
-    Function("setSound") { name: String -> Watchdog.sound = name }
-    Function("setFollowRinger") { on: Boolean -> Watchdog.followRinger = on }
+    Function("setSound") { name: String ->
+      Watchdog.sound = name
+      GuardiaService.setSound(context, name)
+    }
+    Function("setFollowRinger") { on: Boolean ->
+      Watchdog.followRinger = on
+      GuardiaService.setFollowRinger(context, on)
+    }
+    Function("lastExits") { lastExits() }
     Function("testAlarm") { Watchdog.test(context) }
 
     Function("notice") { channel: String, title: String, text: String ->
@@ -149,6 +173,26 @@ class GuardiaModule : Module() {
         // Alcuni telefoni non lo permettono con Non disturbare: lo dice il volume, che resta basso.
       }
       alarmVolume()
+    }
+  }
+
+  /** Perché Android ha chiuso l'app le ultime volte: serve a capire i guasti segnalati. */
+  private fun lastExits(): List<String> {
+    if (Build.VERSION.SDK_INT < 30) return emptyList()
+    val names = mapOf(
+      ApplicationExitInfo.REASON_CRASH to "crash",
+      ApplicationExitInfo.REASON_CRASH_NATIVE to "native crash",
+      ApplicationExitInfo.REASON_ANR to "not responding",
+      ApplicationExitInfo.REASON_LOW_MEMORY to "low memory",
+      ApplicationExitInfo.REASON_SIGNALED to "killed",
+      ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "too many resources",
+      ApplicationExitInfo.REASON_USER_REQUESTED to "closed by user"
+    )
+    val clock = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    return manager.getHistoricalProcessExitReasons(null, 0, 5).map {
+      val why = names[it.reason] ?: "reason ${it.reason}"
+      listOfNotNull(clock.format(Date(it.timestamp)), why, it.description?.take(80)).joinToString(", ")
     }
   }
 

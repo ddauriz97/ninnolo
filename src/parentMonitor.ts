@@ -27,7 +27,6 @@ const NOISE_TAIL_MS = 5000;
 /** Un pianto ha le sue pause: per tanto così lo si considera ancora in corso. */
 const CRY_TAIL_MS = 6000;
 const now = () => Date.now();
-const NEVER_MS = 24 * 3600 * 1000;
 
 export interface ParentView {
   state: ParentState;
@@ -417,8 +416,7 @@ export async function startParent(
       phase = 'copying';
       finishAt = Date.now();
       // Da qui il silenzio è voluto: l'allarme non deve più suonare.
-      guardia.arm(NEVER_MS);
-      guardia.beat();
+      guardia.disarm();
       session.setMuted(true);
       session.setWatching(false);
       session.command({ t: 'cut' });

@@ -46,6 +46,7 @@ async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
   const files = new Map<string, Buffer>();
   const commands: any[] = [];
   const said: string[] = [];
+  let joins = 0;
   const heard = { bytes: Buffer.alloc(0), id: '' };
   const voice = new VoiceReceiver({
     write: (o, d) => (heard.bytes = Buffer.concat([heard.bytes.subarray(0, o), Buffer.from(d, 'base64')])),
@@ -56,6 +57,7 @@ async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
   const s = new BabySession({
     log, fineLevels: () => [0.1, 0.2], status: () => ({ zoom: 2, record: 'clip' }),
     read: (id, o, n) => files.get(id)?.subarray(o, o + n).toString('base64') ?? null,
+    onJoin: () => joins++,
     onCommand: (c) => commands.push(c), onLevel: (v) => (noisy = v),
     rtc, key, stream: mic.stream, now: Date.now, zeroMeansDead,
     battery: () => ({ level: 0.8, charging: true }), onChange: () => {},
@@ -78,7 +80,7 @@ async function baby(key: Uint8Array, port = 0, zeroMeansDead = true) {
     (s as any).anchor.forEach((p: any) => p.close());
   };
   cleanup.push(kill);
-  return { said, heard, s, mic, log, files, commands, isNoisy: () => noisy, kill, port: (server.address() as net.AddressInfo).port, stopTicks: () => clearInterval(h) };
+  return { said, heard, s, mic, log, files, commands, isNoisy: () => noisy, joins: () => joins, kill, port: (server.address() as net.AddressInfo).port, stopTicks: () => clearInterval(h) };
 }
 
 function parent(pairing: Pairing, id = 'g1', recorded?: Buffer) {
@@ -103,8 +105,10 @@ function parent(pairing: Pairing, id = 'g1', recorded?: Buffer) {
 it('si collega, riceve audio e battito, segue il livello', async () => {
   const key = newKey();
   const b = await baby(key);
+  expect(b.joins()).toBe(0);
   const p = parent({ key, port: b.port, addresses: ['127.0.0.1'] });
   await until(() => p.s.state === 'live', 8000, 'live');
+  expect(b.joins()).toBe(1);
   await until(() => (p.s.heartbeat?.level ?? 0) > 0.2, 4000, 'livello');
   expect(p.s.heartbeat).toMatchObject({ mic: 'ok', battery: 0.8, charging: true });
   expect(b.s.listeners).toEqual([{ id: 'g1', name: 'Papà ❤', connected: true }]);
@@ -120,6 +124,7 @@ it('chi non ha il QR non si collega', async () => {
   expect(p.s.state).toBe('connecting');
   expect(p.beats).toBe(0);
   expect(b.s.listeners).toEqual([]);
+  expect(b.joins()).toBe(0);
 });
 
 it('un indirizzo irraggiungibile nel QR non blocca quello giusto', async () => {

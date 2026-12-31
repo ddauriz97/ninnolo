@@ -24,6 +24,8 @@ declare class Guardia extends NativeModule<Events> {
   stop(): void;
   /** Da qui in poi l'allarme suona se beat() non arriva per `ms` millisecondi. */
   arm(ms: number): void;
+  /** L'ascolto è finito apposta: niente più allarme, nemmeno se l'app si chiude. */
+  disarm(): void;
   beat(): void;
   /** Zittisce l'allarme; se il problema resta, risuona dopo `ms`. */
   snooze(ms: number): void;
@@ -31,6 +33,8 @@ declare class Guardia extends NativeModule<Events> {
   /** Solo Android: in silenzioso l'allarme vibra soltanto. */
   setFollowRinger(on: boolean): void;
   testAlarm(): void;
+  /** Quando e perché il telefono ha chiuso l'app le ultime volte (solo Android 11 o successivi). */
+  lastExits(): string[];
   buzz(): void;
   getAddresses(): string[];
   /** Quali di questi indirizzi rispondono sulla porta indicata. */

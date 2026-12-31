@@ -133,3 +133,14 @@ it('smesso di ascoltare, i rumori e i filmati che nascono dopo non si aspettano'
   // Il diario vero non cambia.
   expect(l.segments.length).toBe(2);
 });
+
+it('ricominciato, il diario dimentica quello che c’era prima', () => {
+  const log = new SessionLog('s', 0);
+  for (let t = 0; t < 20000; t += 500) log.push(0.5, t);
+  expect(log.events).toHaveLength(1);
+  log.restart(20000);
+  expect(log.toData()).toEqual({ id: 's', startedAt: 20000, levels: '', events: [], segments: [] });
+  for (let t = 20000; t < 25000; t += 500) log.push(0.001, t);
+  expect(log.events).toEqual([]);
+  expect(log.levels.length).toBe(4);
+});

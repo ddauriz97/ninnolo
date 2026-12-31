@@ -34,11 +34,13 @@ public class GuardiaModule: Module {
       Watchdog.shared.stop()
     }
     Function("arm") { (ms: Int) in Watchdog.shared.arm(seconds: Double(ms) / 1000) }
+    Function("disarm") { Watchdog.shared.disarm() }
     Function("beat") { Watchdog.shared.beat() }
     Function("snooze") { (ms: Int) in Watchdog.shared.snooze(seconds: Double(ms) / 1000) }
     Function("setSound") { (name: String) in Watchdog.shared.setSound(name) }
     // iOS non dice alle app se l'interruttore del silenzioso è attivo: qui l'allarme suona sempre.
     Function("setFollowRinger") { (_: Bool) in }
+    Function("lastExits") { () -> [String] in [] }
     Function("testAlarm") { Watchdog.shared.test() }
 
     Function("notice") { (_: String, title: String, text: String) in Watchdog.shared.notice(title, text) }

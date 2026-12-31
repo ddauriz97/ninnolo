@@ -64,6 +64,19 @@ export class SessionLog implements LogData {
     this.detector.sensitivity = s;
   }
 
+  /** Si ricomincia da adesso, come se quello che c'era prima non fosse successo. */
+  restart(now: number) {
+    this.startedAt = now;
+    this.levels = '';
+    this.events = [];
+    this.segments = [];
+    this.open = null;
+    this.lastLoud = 0;
+    this.slotPeak = 0;
+    this.detector = new NoiseDetector(this.detector.sensitivity, 0);
+    this.rev++;
+  }
+
   /** Registra un livello. Vero finché c'è un rumore in corso. `cry`: somiglia a un pianto; null se non si sa. */
   push(level: number, now: number, cry: boolean | null = null): boolean {
     const t = Math.max(0, now - this.startedAt);

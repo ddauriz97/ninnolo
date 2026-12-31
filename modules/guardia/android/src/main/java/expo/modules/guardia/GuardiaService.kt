@@ -7,13 +7,15 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
-import android.media.RingtoneManager
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -32,7 +34,7 @@ class GuardiaService : Service() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent == null) {
       // Android ha chiuso l'app e ora riavvia solo il servizio: il monitor non c'è più.
-      warnClosed(this)
+      warnClosed(this, insist = true)
       stopSelf()
       return START_NOT_STICKY
     }
@@ -59,7 +61,7 @@ class GuardiaService : Service() {
   /** L'utente ha tolto l'app dalle recenti: si avvisa, perché l'ascolto finisce qui. */
   override fun onTaskRemoved(rootIntent: Intent?) {
     Watchdog.stop()
-    warnClosed(this)
+    warnClosed(this, insist = false)
     stopSelf()
   }
 
@@ -110,14 +112,17 @@ class GuardiaService : Service() {
 
   companion object {
     private const val CHANNEL_ACTIVE = "ascolto"
+    /** Seguito dal suono: Android non lo lascia cambiare a un canale che esiste già. */
     private const val CHANNEL_CLOSED = "interrotto"
+    private const val QUIET = "muto"
     private const val ID_ACTIVE = 1
     private const val ID_CLOSED = 2
     private const val CHANNEL_NOISE = "rumori"
     private const val ID_NOISE = 3
 
     fun start(context: Context, role: String, title: String, text: String) {
-      notifications(context).cancel(ID_CLOSED)
+      clearClosed(context)
+      remember(context) { putString("role", role).putBoolean("listening", false) }
       val intent = Intent(context, GuardiaService::class.java)
         .putExtra("role", role)
         .putExtra("title", title)
@@ -128,6 +133,7 @@ class GuardiaService : Service() {
 
     fun stop(context: Context) {
       clearNotice(context)
+      setListening(context, false)
       context.stopService(Intent(context, GuardiaService::class.java))
     }
 
@@ -162,6 +168,27 @@ class GuardiaService : Service() {
 
     fun clearNotice(context: Context) = notifications(context).cancel(ID_NOISE)
 
+    fun clearClosed(context: Context) = notifications(context).cancel(ID_CLOSED)
+
+    /**
+     * Chi riapre Ninnolo ha già visto. Se però è Android a riaprirla da solo, subito dopo averla chiusa,
+     * l'avviso resta: nessuno sta più ascoltando.
+     */
+    fun clearSeen(context: Context) {
+      val posted = notifications(context).activeNotifications.firstOrNull { it.id == ID_CLOSED } ?: return
+      if (System.currentTimeMillis() - posted.postTime > 5000) clearClosed(context)
+    }
+
+    /** Quello che serve all'avviso di chiusura, quando l'app non c'è più. */
+    private fun memory(context: Context) = context.getSharedPreferences("guardia", Context.MODE_PRIVATE)
+    private fun remember(context: Context, write: SharedPreferences.Editor.() -> Unit) =
+      memory(context).edit().apply(write).apply()
+
+    fun setSound(context: Context, name: String) = remember(context) { putString("sound", name) }
+    fun setFollowRinger(context: Context, on: Boolean) = remember(context) { putBoolean("followRinger", on) }
+    /** Vero mentre il genitore ascolta davvero: solo allora una chiusura è un guasto. */
+    fun setListening(context: Context, on: Boolean) = remember(context) { putBoolean("listening", on) }
+
     private fun notifications(context: Context) =
       context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -172,35 +199,66 @@ class GuardiaService : Service() {
 
     private fun createChannels(context: Context) {
       if (Build.VERSION.SDK_INT < 26) return
+      // Fino alla build 16 suonava la sveglia del telefono.
+      notifications(context).deleteNotificationChannel(CHANNEL_CLOSED)
       notifications(context).createNotificationChannel(
         NotificationChannel(CHANNEL_ACTIVE, context.getString(R.string.monitor_active), NotificationManager.IMPORTANCE_LOW)
       )
-      notifications(context).createNotificationChannel(
-        NotificationChannel(CHANNEL_CLOSED, context.getString(R.string.monitor_closed), NotificationManager.IMPORTANCE_HIGH)
+    }
+
+    /** Il suono scelto in Ninnolo, non la suoneria della sveglia del telefono. */
+    private fun closedChannel(context: Context, sound: String): String {
+      val id = "$CHANNEL_CLOSED-$sound"
+      if (Build.VERSION.SDK_INT < 26) return id
+      val all = notifications(context)
+      all.notificationChannels
+        .filter { it.id.startsWith(CHANNEL_CLOSED) && it.id != id }
+        .forEach { all.deleteNotificationChannel(it.id) }
+      all.createNotificationChannel(
+        NotificationChannel(id, context.getString(R.string.monitor_closed), NotificationManager.IMPORTANCE_HIGH)
           .apply {
             enableVibration(true)
             setSound(
-              RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+              if (sound == QUIET) null else soundUri(context, sound),
               AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
             )
           }
       )
+      return id
     }
 
-    private fun warnClosed(context: Context) {
-      createChannels(context)
-      notifications(context).notify(
-        ID_CLOSED,
-        NotificationCompat.Builder(context, CHANNEL_CLOSED)
-          .setSmallIcon(context.applicationInfo.icon)
-          .setContentTitle(context.getString(R.string.monitor_closed))
-          .setContentText(context.getString(R.string.monitor_closed_hint))
-          .setContentIntent(openApp(context))
-          .setPriority(NotificationCompat.PRIORITY_MAX)
-          .setCategory(Notification.CATEGORY_ALARM)
-          .setAutoCancel(true)
-          .build()
-      )
+    /** Per nome: il numero della risorsa cambia da una versione all'altra. */
+    private fun soundUri(context: Context, sound: String): Uri =
+      Uri.parse("android.resource://${context.packageName}/raw/allarme_$sound")
+
+    /** `insist`: l'app si è chiusa da sola, quindi il suono continua finché non lo si ferma. */
+    private fun warnClosed(context: Context, insist: Boolean) {
+      val memory = memory(context)
+      val baby = memory.getString("role", null) == "baby"
+      if (!baby && !memory.getBoolean("listening", false)) return
+      val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      val buzzOnly = memory.getBoolean("followRinger", false) && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL
+      val sound = if (buzzOnly) QUIET else memory.getString("sound", null) ?: "carillon"
+      val builder =
+        // Accanto alla culla non si suona: l'allarme parte sul telefono del genitore.
+        if (baby) {
+          createChannels(context)
+          NotificationCompat.Builder(context, CHANNEL_ACTIVE)
+        } else {
+          NotificationCompat.Builder(context, closedChannel(context, sound))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .apply { if (Build.VERSION.SDK_INT < 26 && !buzzOnly) setSound(soundUri(context, sound), AudioManager.STREAM_ALARM) }
+        }
+      val notification = builder
+        .setSmallIcon(context.applicationInfo.icon)
+        .setContentTitle(context.getString(R.string.monitor_closed))
+        .setContentText(context.getString(R.string.monitor_closed_hint))
+        .setContentIntent(openApp(context))
+        .setAutoCancel(true)
+        .build()
+      if (insist && !baby) notification.flags = notification.flags or Notification.FLAG_INSISTENT
+      notifications(context).notify(ID_CLOSED, notification)
     }
   }
 }
