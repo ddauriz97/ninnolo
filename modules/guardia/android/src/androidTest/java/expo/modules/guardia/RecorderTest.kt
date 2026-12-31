@@ -26,14 +26,19 @@ class RecorderTest {
   private val recorder = Recorder { files.add(it) }
   private var phase = 0
 
-  /** Microfono e fotocamera finti, a velocità reale. */
+  /** Microfono e fotocamera finti, a velocità reale: se l'emulatore rallenta, il microfono recupera come quello vero. */
   private fun run(seconds: Double, surface: Surface?) {
-    val end = System.nanoTime() + (seconds * 1e9).toLong()
+    val start = System.nanoTime()
+    val end = start + (seconds * 1e9).toLong()
+    var sent = 0
     var tick = 0
     while (System.nanoTime() < end) {
-      val pcm = ByteBuffer.allocate(960).order(ByteOrder.LITTLE_ENDIAN)
-      repeat(480) { pcm.putShort((sin(2 * PI * 440 * phase++ / 48000) * 3000).toInt().toShort()) }
-      recorder.audio(pcm.array(), 48000)
+      while (sent <= (System.nanoTime() - start) / 10_000_000) {
+        val pcm = ByteBuffer.allocate(960).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(480) { pcm.putShort((sin(2 * PI * 440 * phase++ / 48000) * 3000).toInt().toShort()) }
+        recorder.audio(pcm.array(), 48000)
+        sent++
+      }
       if (surface != null && tick % 7 == 0) {
         val c = surface.lockHardwareCanvas()
         c.drawColor(Color.rgb(tick % 255, 80, 120))
@@ -97,9 +102,9 @@ class RecorderTest {
     assertTrue(f.video)
     val tracks = inspect(f.path)
     assertEquals(2, tracks.size)
-    // 3 secondi prima, 1 di rumore, 2 dopo.
-    tracks.forEach { assertTrue("$it", it.seconds in 5.0..8.0 && it.firstKey) }
-    assertTrue("${f.endMs - f.startMs}", f.endMs - f.startMs in 5000..8000)
+    // 3 secondi prima, 1 di rumore, 2 dopo. Prima può mancarne fino a uno: si comincia da un fotogramma completo.
+    tracks.forEach { assertTrue("$it", it.seconds in 4.8..8.0 && it.firstKey) }
+    assertTrue("${f.endMs - f.startMs}", f.endMs - f.startMs in 4800..8000)
     close()
     assertEquals(1, files.size)
   }

@@ -242,9 +242,11 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
   const frame = new Uint8ClampedArray((960 * 540 * 3) / 2).fill(128);
   let k = 0;
   const camera = setInterval(() => {
-    for (let y = 0; y < 540; y++) for (let x = 0; x < 960; x += 1) frame[y * 960 + x] = ((x + k * 8) >> 6) % 2 === (y >> 6) % 2 ? 210 : 60;
+    // Questa libreria non sa mandare la rotazione: in verticale i fotogrammi nascono già alti.
+    const [w, h] = upright ? [540, 960] : [960, 540];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x += 1) frame[y * w + x] = ((x + k * 8) >> 6) % 2 === (y >> 6) % 2 ? 210 : 60;
     k++;
-    cam.onFrame({ width: 960, height: 540, data: frame, rotation: upright ? 90 : 0 });
+    cam.onFrame({ width: w, height: h, data: frame });
   }, 100);
   if (!fs.existsSync('/tmp/scaricato.mp4')) {
     execSync('ffmpeg -v error -f lavfi -i testsrc=s=960x540:r=15 -f lavfi -i sine=440 -t 12 -pix_fmt yuv420p /tmp/scaricato.mp4');
