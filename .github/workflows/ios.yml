@@ -35,18 +35,14 @@ jobs:
           jq --arg n "$GITHUB_RUN_NUMBER" --arg d "$(date -u +%FT%TZ)" --arg c "${GITHUB_SHA::7}" \
             '.expo.ios.buildNumber = $n | .expo.extra.date = $d | .expo.extra.commit = $c' app.json > a.tmp
           mv a.tmp app.json
-      # Il codice C++ e Objective-C già compilato; quello Swift si rifà ogni volta.
-      - name: ccache
-        run: |
-          brew install --quiet ccache || true
-          command -v ccache && echo "USE_CCACHE=1" >> "$GITHUB_ENV" && ccache -M 1G || true
+      # Le librerie scaricate e il codice già compilato: Xcode rifà solo quello che è cambiato.
       - uses: actions/cache@v4
         with:
           path: |
-            ~/Library/Caches/ccache
             ~/Library/Caches/CocoaPods
-          key: ios-${{ github.run_id }}
-          restore-keys: ios-
+            ~/xcode-cache
+          key: ios-xcode-${{ github.run_id }}
+          restore-keys: ios-xcode-
       - name: Genera il progetto iOS
         run: |
           npx expo prebuild --platform ios --no-install
@@ -59,9 +55,10 @@ jobs:
           xcodebuild archive \
             -workspace ios/Ninnolo.xcworkspace -scheme Ninnolo -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Ninnolo.xcarchive" \
+            COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$HOME/xcode-cache" \
             CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM_ID" | tee "$RUNNER_TEMP/build.log" \
             | grep -E "error:|warning: .*Guardia|ARCHIVE" || { grep -n "error:" "$RUNNER_TEMP/build.log"; exit 1; }
-      - run: ccache -s || true
+      - run: du -sh ~/xcode-cache || true
       # Senza firma l'archivio perde i permessi speciali (notifiche urgenti): una firma locale,
       # senza certificato, li conserva fino all'invio.
       - name: Conserva i permessi speciali

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # Testi e immagini del negozio non cambiano l'app.
-    paths-ignore: ['**.md', 'store/**']
+    paths-ignore: ['**.md', 'store/**', '.github/workflows/ios.yml']
 
 permissions:
   contents: read
