@@ -206,6 +206,24 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     await sleep(3000);
     shot('bimbo-zoom');
     memory('bimbo');
+    if (LISTEN) {
+      // Come di notte: il genitore ascolta a schermo spento, qui si registra solo quando c'è rumore.
+      p.command({ t: 'rec', v: 'clip' });
+      p.setWatching(false);
+      const same = sh(`pidof ${APP}`);
+      let down = 0;
+      for (let m = 1; m <= LISTEN; m++) {
+        for (let i = 0; i < 60; i++) {
+          await sleep(1000);
+          if (p.state !== 'live') down++;
+        }
+        memory(`bimbo ${m} min, secondi senza collegamento ${down}`);
+      }
+      shot('bimbo-alla-fine');
+      expect(sh(`pidof ${APP}`)).toBe(same);
+      expect(p.state).toBe('live');
+      return;
+    }
     // Comandi dalla stanza accanto: luce, ninna nanna, voce.
     expect(p.heartbeat!.tools).toBe(true);
     console.log('pianto', p.heartbeat!.cry, 'movimento', p.heartbeat!.move);
@@ -394,6 +412,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     shot('genitore');
     if (LISTEN) {
       // Solo la memoria: tre minuti guardando il video, il resto con lo schermo spento, come di notte.
+      const same = sh(`pidof ${APP}`);
       memory('0 min, schermo acceso');
       for (let m = 1; m <= LISTEN; m++) {
         if (m === 4) sh('input keyevent KEYCODE_SLEEP');
@@ -401,6 +420,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
         memory(`${m} min, schermo ${m > 3 ? 'spento' : 'acceso'}`);
       }
       expect(b.listeners.some((l) => l.connected)).toBe(true);
+      expect(sh(`pidof ${APP}`)).toBe(same);
       sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
       await sleep(5000);
       memory('riaperta');

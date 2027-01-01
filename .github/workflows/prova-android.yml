@@ -3,24 +3,30 @@ on:
   workflow_dispatch:
     inputs:
       ascolto:
-        description: Misura solo la memoria del genitore in ascolto, per questi minuti (0 = prova completa)
+        description: Solo un ascolto lungo, per questi minuti, misurando la memoria (0 = prova completa)
         default: '0'
+      telefono:
+        description: Quale telefono fare nell'ascolto lungo
+        type: choice
+        options: [genitore, bimbo]
+        default: genitore
       prima:
         description: Commit di cui provare l'app con le prove di adesso, per vedere se riproducono un guasto vecchio
         default: ''
 permissions:
   contents: read
 concurrency:
-  group: prova-${{ github.ref }}-${{ inputs.ascolto }}-${{ github.sha }}-${{ inputs.prima }}
+  group: prova-${{ github.ref }}-${{ inputs.ascolto }}-${{ github.sha }}-${{ inputs.prima }}-${{ inputs.telefono }}
   cancel-in-progress: true
 # Codice finto, usato solo tra l'emulatore e il telefono simulato.
 env:
   ASCOLTO: ${{ inputs.ascolto }}
+  TELEFONO: ${{ inputs.telefono }}
   EXPO_PUBLIC_PROVA: NIN1/AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw/47651/10.0.2.2
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - name: App di un commit precedente

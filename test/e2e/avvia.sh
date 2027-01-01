@@ -8,6 +8,6 @@ adb logcat -d -s Ninnolo:* | tail -30
 adb logcat -c
 adb install -r android/app/build/outputs/apk/release/app-release.apk || bad=1
 solo=()
-[ "${ASCOLTO:-0}" != 0 ] && solo=(-t "telefono del genitore")
+[ "${ASCOLTO:-0}" != 0 ] && solo=(-t "telefono del ${TELEFONO:-genitore}")
 npx vitest run --config vitest.e2e.config.mts "${solo[@]}" || bad=1
 exit $bad
