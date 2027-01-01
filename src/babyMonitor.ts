@@ -13,7 +13,7 @@ import { t } from './i18n';
 import { cleanSessions, nativePath, openSession, saveSession, segmentFile } from './recordings';
 import { getSettings, setSetting, settingsReady } from './settings';
 import { songPath, writeVoice } from './sounds';
-import { listenOn, listenTcp, rtc } from './platform';
+import { openDoor, openMainDoor, rtc } from './platform';
 
 /** Quanto si registra prima e dopo un rumore. */
 const BEFORE_MS = 10000;
@@ -310,18 +310,16 @@ export async function startBaby(
     await session.start();
     camera.set(getSettings().video);
 
-    const server = await listenTcp((s) => session.accept(s));
-    undo.push(() => server.close());
-    port = server.port;
+    const doors = [await openMainDoor((s) => session.accept(s))];
+    undo.push(() => doors.forEach((d) => d.close()));
+    port = doors[0]!.port;
     refreshCode();
     // Il genitore cerca solo su questa porta: se è occupata resta il QR.
-    await listenOn(CODE_PORT, (s) => codes.accept(s)).then(
-      (s) => {
+    await openDoor(CODE_PORT, (s) => codes.accept(s)).then(
+      (d) => {
         codesOpen = true;
-        undo.push(
-          () => codes.stop(),
-          () => s.close(),
-        );
+        doors.push(d);
+        undo.push(() => codes.stop());
       },
       () => {},
     );
@@ -330,6 +328,7 @@ export async function startBaby(
       if (++ticks % 6 === 0) refreshCode();
       session.tick();
       codes.tick();
+      doors.forEach((d) => d.follow());
       followHandover();
       if (ticks % 60 === 0) {
         checkSpace();

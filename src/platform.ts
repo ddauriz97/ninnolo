@@ -7,6 +7,8 @@ import {
   RTCPeerConnection,
   RTCSessionDescription,
 } from 'react-native-webrtc';
+import guardia from '../modules/guardia';
+import { Door, Listener } from './core/door';
 import { Rtc } from './core/rtc';
 import { SocketLike, randomId } from './core/protocol';
 
@@ -26,9 +28,7 @@ export const rtc: Rtc = {
 export const connectTcp = (host: string, port: number): SocketLike =>
   TcpSocket.createConnection({ host, port, connectTimeout: 5000 }, () => {}) as unknown as SocketLike;
 
-type Listener = { port: number; close(): void };
-
-export const listenOn = (port: number, onSocket: (s: SocketLike) => void) =>
+const listenOn = (port: number, onSocket: (s: SocketLike) => void) =>
   new Promise<Listener>((resolve, reject) => {
     const server = TcpSocket.createServer((s) => onSocket(s as unknown as SocketLike));
     server.on('error', reject);
@@ -40,8 +40,15 @@ export const listenOn = (port: number, onSocket: (s: SocketLike) => void) =>
   });
 
 /** Porta fissa se libera, altrimenti una qualunque: il QR riporta quella vera. */
-export const listenTcp = (onSocket: (s: SocketLike) => void): Promise<Listener> =>
-  listenOn(47650, onSocket).catch(() => listenOn(49152 + Math.floor(Math.random() * 16000), onSocket));
+export const openMainDoor = (onSocket: (s: SocketLike) => void): Promise<Door> =>
+  Door.open(
+    () => listenOn(47650, onSocket).catch(() => listenOn(49152 + Math.floor(Math.random() * 16000), onSocket)),
+    (port) => listenOn(port, onSocket),
+    () => guardia.networkId(),
+  );
+
+export const openDoor = (port: number, onSocket: (s: SocketLike) => void): Promise<Door> =>
+  Door.open(() => listenOn(port, onSocket), (same) => listenOn(same, onSocket), () => guardia.networkId());
 
 export async function deviceId(): Promise<string> {
   const saved = await SecureStore.getItemAsync('id').catch(() => null);

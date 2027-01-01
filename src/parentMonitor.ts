@@ -3,7 +3,8 @@ import guardia from '../modules/guardia';
 import { LogData, Segment, awaitsClip, endAt } from './core/log';
 import { NoiseDetector, Sensitivity, THRESHOLD_DB, toDb } from './core/noise';
 import { ParentSession, ParentState, VideoState } from './core/parent';
-import { decodePairing } from './core/protocol';
+import { neighbours } from './core/code';
+import { decodePairing, isPrivateIPv4 } from './core/protocol';
 import { MAX_VOICE, MotionDetector, Song } from './core/room';
 import { CRY, RecordMode, RecordState } from './core/rtc';
 import { LevelFeed } from './feed';
@@ -15,6 +16,10 @@ import { connectTcp, deviceId, rtc, savePairing } from './platform';
 
 const SNOOZE_MS = 60000;
 const LOW_BATTERY = 0.15;
+/** Dopo tanto così senza collegamento si cerca il telefono del bimbo anche ad altri indirizzi, e poi ogni tanto. */
+const SEARCH_AFTER_MS = 12000;
+/** Quanti indirizzi alla volta. */
+const GROUP = 64;
 /** Quante volte riprovare un filmato che non è arrivato. */
 const COPY_TRIES = 3;
 /** Alla fine dell'ascolto: quanto aspettare un filmato che non arriva o un collegamento caduto. */
@@ -275,6 +280,23 @@ export async function startParent(
     return true;
   };
 
+  let searchedAt = 0;
+  /** Tornando sulla Wi-Fi il telefono del bimbo può avere un altro indirizzo: si cerca chi risponde sulla sua porta. */
+  const search = async () => {
+    searchedAt = Infinity;
+    try {
+      const own = guardia.getAddresses().filter(isPrivateIPv4);
+      const hosts = neighbours(own).filter((h) => !pairing.addresses.includes(h));
+      const found: string[] = [];
+      for (let i = 0; i < hosts.length && !session.healthy() && phase === 'listening'; i += GROUP)
+        found.push(...(await guardia.findOpen(hosts.slice(i, i + GROUP), pairing.port, 1500)));
+      if (found.length) session.extra = found.slice(0, 4);
+    } catch {
+    } finally {
+      searchedAt = Date.now();
+    }
+  };
+
   let sentSensitivity = false;
   const onTick = () => {
     session.tick();
@@ -295,6 +317,7 @@ export async function startParent(
       noiseSince = 0;
       if (!lastLive) return;
       alarmAt ??= lastLive + after;
+      if (session.state !== 'stopped' && now - Math.max(lastLive, searchedAt) > SEARCH_AFTER_MS) search();
       const wait = Number(getSettings().stopAfter) * 1000;
       if (session.state === 'stopped' && !stopArmed && wait) {
         // L'ha fermato qualcuno: c'è il tempo di tornare qui prima che suoni.

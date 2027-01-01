@@ -65,7 +65,7 @@ index d3bfe07..24d69d1 100644
              pco.dispose();
              mPeerConnectionObservers.remove(id);
 diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCView.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCView.java
-index 01c82d2..df71d1d 100644
+index 01c82d2..26ef28b 100644
 --- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCView.java
 +++ b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCView.java
 @@ -336,8 +336,10 @@ public class WebRTCView extends ViewGroup {
@@ -81,6 +81,34 @@ index 01c82d2..df71d1d 100644
  
                          // Send the event through React Native's event system
                          reactContext.getJSModule(RCTEventEmitter.class)
+@@ -531,7 +533,11 @@ public class WebRTCView extends ViewGroup {
+             return;
+         }
+         this.requestedStreamURL = streamURL;
++        lookUpStream(streamURL, 0);
++    }
+ 
++    // Ninnolo: the stream may still be on its way from JavaScript. Without another try the view stays black.
++    private void lookUpStream(String streamURL, int attempt) {
+         // The value of this.streamURL is really changing. Look up the new
+         // videoTrack asynchronously and, once the lookup completes, let go of
+         // the old videoTrack (only if the track really changes) and render
+@@ -546,6 +552,15 @@ public class WebRTCView extends ViewGroup {
+                 Log.d(TAG, "Ignoring stale track lookup for " + streamURL + ", requested: " + requestedStreamURL);
+                 return;
+             }
++            if (videoTrack == null && streamURL != null && attempt < 30) {
++                setVideoTrack(null);
++                postDelayed(() -> {
++                    if (Objects.equals(streamURL, this.requestedStreamURL)) {
++                        lookUpStream(streamURL, attempt + 1);
++                    }
++                }, 100);
++                return;
++            }
+             if (this.videoTrack != videoTrack) {
+                 setVideoTrack(null);
+             }
 diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/videoEffects/VideoEffectProcessor.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/videoEffects/VideoEffectProcessor.java
 index 636fd09..389c0f1 100644
 --- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/videoEffects/VideoEffectProcessor.java

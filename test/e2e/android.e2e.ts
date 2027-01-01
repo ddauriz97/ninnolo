@@ -474,6 +474,10 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     // Si smette con il rumore ancora in corso: la copia deve finire lo stesso.
     amp = 0.4;
     await sleep(4000);
+    // Un tocco breve non fa niente, nemmeno una domanda.
+    await tapAt(830, 2227);
+    await sleep(1500);
+    expect(windows(), 'un tocco breve su «Smetti» ha aperto una finestra').toBe(1);
     sh('input swipe 830 2227 830 2227 2000');
     // Prima di cercare si aspetta: con la barra in movimento il telefono simulato si ferma.
     await sleep(14000);

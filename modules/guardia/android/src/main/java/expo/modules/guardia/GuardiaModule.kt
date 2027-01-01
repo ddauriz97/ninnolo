@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.net.ConnectivityManager
 import android.os.BatteryManager
 import android.os.Build
 import android.util.Base64
@@ -147,6 +148,9 @@ class GuardiaModule : Module() {
     }
     Function("buzz") { Watchdog.buzz(context) }
     Function("getAddresses") { addresses() }
+    Function("networkId") {
+      (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).boundNetworkForProcess?.toString() ?: ""
+    }
 
     AsyncFunction("findOpen") { hosts: List<String>, port: Int, timeoutMs: Int ->
       Finder.find(context, hosts, port, timeoutMs)
@@ -192,7 +196,9 @@ class GuardiaModule : Module() {
       ApplicationExitInfo.REASON_LOW_MEMORY to "low memory",
       ApplicationExitInfo.REASON_SIGNALED to "killed",
       ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "too many resources",
-      ApplicationExitInfo.REASON_USER_REQUESTED to "closed by user"
+      ApplicationExitInfo.REASON_USER_REQUESTED to "closed by user",
+      // Android 14: l'app è stata aggiornata.
+      16 to "updated"
     )
     val clock = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager

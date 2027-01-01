@@ -101,6 +101,8 @@ public class GuardiaModule: Module {
     }
     Function("buzz") { Watchdog.shared.buzz() }
     Function("getAddresses") { () -> [String] in localAddresses() }
+    // Su iPhone una porta aperta vale per ogni rete: non serve riaprirla.
+    Function("networkId") { () -> String in "" }
 
     AsyncFunction("findOpen") { (hosts: [String], port: Int, timeoutMs: Int, promise: Promise) in
       Finder(hosts: hosts, port: UInt16(clamping: port), timeout: Double(timeoutMs) / 1000) {

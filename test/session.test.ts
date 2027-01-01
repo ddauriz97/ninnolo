@@ -336,3 +336,12 @@ it('voce: il genitore parla in diretta e manda la sua registrazione', async () =
   p.s.command({ t: 'lull', v: 'voice', min: 20 });
   await until(() => b.commands.some((c) => c.t === 'lull'), 5000, 'comando');
 }, 40000);
+
+it('ritrova il telefono del bimbo che ha cambiato indirizzo', async () => {
+  const key = newKey();
+  const b = await baby(key);
+  // A questo indirizzo non c'è più nessuno.
+  const p = parent({ key, port: b.port, addresses: ['127.0.0.9'] });
+  p.s.extra = ['127.0.0.1'];
+  await until(() => p.s.state === 'live', 12000, 'live');
+}, 20000);

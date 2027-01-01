@@ -37,6 +37,8 @@ declare class Guardia extends NativeModule<Events> {
   lastExits(): string[];
   buzz(): void;
   getAddresses(): string[];
+  /** Cambia ogni volta che Android passa a un'altra Wi-Fi, o alla stessa dopo che è caduta. Vuoto su iPhone. */
+  networkId(): string;
   /** Quali di questi indirizzi rispondono sulla porta indicata. */
   findOpen(hosts: string[], port: number, timeoutMs: number): Promise<string[]>;
   getBattery(): { level: number; charging: boolean };

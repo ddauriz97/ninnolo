@@ -58,9 +58,17 @@ function Awake() {
 }
 
 /** L'immagine si vede solo se è in diretta: mai un fotogramma vecchio. */
-function Video({ track, state, onAspect }: { track: any; state: ParentView['video']; onAspect: (a: number) => void }) {
-  const stream = useMemo(() => new MediaStream([track]), [track]);
-  useEffect(() => () => stream.release(false), [stream]);
+/**
+ * Un contenitore solo per traccia, pronto appena arriva: se nascesse insieme all'immagine, ogni passaggio
+ * a schermo intero rischierebbe di mostrarla prima che il contenitore esista, e resterebbe nera.
+ */
+function useStream(track: any): MediaStream | null {
+  const stream = useMemo(() => (track ? new MediaStream([track]) : null), [track]);
+  useEffect(() => () => stream?.release(false), [stream]);
+  return stream;
+}
+
+function Video({ stream, state, onAspect }: { stream: MediaStream; state: ParentView['video']; onAspect: (a: number) => void }) {
   return (
     <View pointerEvents="none" style={{ flex: 1, backgroundColor: '#000' }}>
       <RTCView
@@ -180,7 +188,8 @@ function Listening({
   const alarming = !!view?.alarm || !!view?.snoozed;
   /** Fermato di proposito: si può tornare con calma, e il rosso arriva solo quando suona l'allarme. */
   const stopped = gone && view.state === 'stopped' && !alarming;
-  const canShow = live && !!view.videoTrack && view.video !== 'off' && view.video !== 'paused';
+  const stream = useStream(view?.videoTrack);
+  const canShow = live && !!stream && view.video !== 'off' && view.video !== 'paused';
 
   useBack(() => {
     if (full && canShow) setFull(false);
@@ -411,6 +420,7 @@ function Listening({
     return (
       <FullVideo
         view={view}
+        stream={stream}
         status={now}
         room={roomBattery}
         feed={feed}
@@ -437,7 +447,7 @@ function Listening({
   const picture = canShow ? (
     <Stage tall={aspect < 1}>
       <Zoomable fill aspect={aspect} onTap={() => setFull(true)} onZoom={setZoomed}>
-        <Video track={view.videoTrack} state={view.video} onAspect={setAspect} />
+        <Video stream={stream} state={view.video} onAspect={setAspect} />
       </Zoomable>
       {view.video !== 'live' && <Waiting state={view.video} />}
       <View pointerEvents="none" style={{ position: 'absolute', start: 14, end: 74, bottom: 14 }}>
@@ -629,6 +639,7 @@ function Ringing() {
 
 function FullVideo(p: {
   view: ParentView;
+  stream: MediaStream;
   status: { tone: Tone; title: string };
   room: string;
   feed: LevelFeed;
@@ -650,7 +661,7 @@ function FullVideo(p: {
     <Bare>
       <Awake />
       <Zoomable free aspect={p.aspect} onTap={controls.toggle} mapTop={edges.top + 64}>
-        <Video track={p.view.videoTrack} state={p.view.video} onAspect={p.onAspect} />
+        <Video stream={p.stream} state={p.view.video} onAspect={p.onAspect} />
       </Zoomable>
       {p.view.video !== 'live' && <Waiting state={p.view.video} />}
       <Over

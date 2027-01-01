@@ -1,5 +1,6 @@
 import { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   I18nManager,
   Modal,
   Pressable,
@@ -14,7 +15,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { lettering } from '../core/language';
 import { language, t as text } from '../i18n';
 import { Icon, IconName } from './icons';
@@ -243,8 +244,8 @@ export function Button(p: {
 export const HOLD_MS = 900;
 
 /**
- * Per fermare: si tiene premuto finché il rosso riempie il pulsante. Un tocco breve non ferma nulla
- * per sbaglio: chiede conferma, e così funziona anche con i lettori di schermo.
+ * Per fermare: si tiene premuto finché il rosso riempie il pulsante. A un tocco breve
+ * la scritta «tieni premuto» si scuote e basta; solo con un lettore di schermo chiede conferma.
  */
 export function HoldButton(p: { label: string; onHold: () => void; onTap: () => void }) {
   const t = useTheme();
@@ -255,6 +256,13 @@ export function HoldButton(p: { label: string; onHold: () => void; onTap: () => 
   const settle = (to: number, ms: number) => {
     fill.value = withTiming(to, { duration: ms, easing: Easing.linear });
   };
+  const nudge = useSharedValue(0);
+  const shaken = useAnimatedStyle(() => ({ transform: [{ translateX: nudge.value }] }));
+  const touched = async () => {
+    // Chi usa il lettore dello schermo non può tenere premuto: a lui si chiede conferma.
+    if (await AccessibilityInfo.isScreenReaderEnabled().catch(() => false)) return p.onTap();
+    nudge.value = withSequence(...[-6, 6, -4, 4, 0].map((x) => withTiming(x, { duration: 60 })));
+  };
   return (
     <Pressable
       accessibilityRole="button"
@@ -263,17 +271,17 @@ export function HoldButton(p: { label: string; onHold: () => void; onTap: () => 
       onPressIn={() => settle(1, HOLD_MS)}
       onPressOut={() => settle(0, 160)}
       onLongPress={p.onHold}
-      onPress={p.onTap}
+      onPress={touched}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[s.button, { flex: 1, paddingHorizontal: 6, overflow: 'hidden', backgroundColor: t.fill }]}
     >
       <Animated.View
         style={[StyleSheet.absoluteFill, { backgroundColor: t.bg === RED ? '#000000' : RED, opacity: width ? 1 : 0 }, grow]}
       />
-      <View style={{ flexShrink: 1 }}>
+      <Animated.View style={[{ flexShrink: 1 }, shaken]}>
         <Text style={[s.buttonText, script(), { color: t.text }]}>{p.label}</Text>
         <Text style={[s.small, script(), { color: t.text }]}>{text('hold')}</Text>
-      </View>
+      </Animated.View>
     </Pressable>
   );
 }

@@ -71,6 +71,9 @@ export class ParentSession {
   private stopped = false;
   private polling = false;
 
+  /** Altri indirizzi dove provare: il telefono del bimbo può averlo cambiato. La chiave resta la prova che è lui. */
+  extra: string[] = [];
+
   readonly log = new LogMirror();
   readonly downloads: Downloader;
   /** La registrazione da suonare nella stanza. */
@@ -229,7 +232,7 @@ export class ParentSession {
     // Una lettura rimasta senza risposta sul vecchio collegamento non deve fermare quelle nuove.
     this.polling = false;
     // Prova tutti gli indirizzi insieme: vince il primo che dimostra di avere la chiave.
-    for (const host of this.d.pairing.addresses) {
+    for (const host of new Set([...this.d.pairing.addresses, ...this.extra])) {
       const nonce = randomId();
       let socket: SocketLike;
       try {
