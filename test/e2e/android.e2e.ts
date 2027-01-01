@@ -99,6 +99,12 @@ async function untilWindows(n: number) {
 }
 const memory = (when: string) =>
   console.log('memoria', when, sh(`dumpsys meminfo ${APP}`).split('\n').filter((l) => /TOTAL PSS|Native Heap|Dalvik Heap|Graphics/.test(l)).map((l) => l.trim().replace(/\s+/g, ' ')).join(' | '));
+/** Il numero che Android dà alla Wi-Fi di adesso: cambia ogni volta che si riaccende. */
+const wifi = () => Number(/network\{(\d+)\}[^\n]*WIFI CONNECTED/.exec(sh('dumpsys connectivity'))?.[1] ?? 0);
+/** Su quale rete ascoltano le porte di Ninnolo; 0 = su tutte. */
+const doors = () =>
+  sh('ss -tlne').split('\n').filter((l) => /:4765\d\s/.test(l))
+    .map((l) => Number(/fwmark:(0x[0-9a-f]+)/.exec(l)?.[1] ?? 0) & 0xffff);
 const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
 const probe = (f: string) =>
   JSON.parse(execSync(`ffprobe -v error -show_format -show_streams -count_frames -of json ${f}`, { maxBuffer: 64e6 }).toString());
@@ -142,13 +148,14 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   const got = new Map<string, Buffer>();
   const fine: number[][] = [];
   const moves: number[] = [];
-  const p = new ParentSession({
+  const dial = () => new ParentSession({
     rtc, pairing, id: 'prova', name: 'Prova', now: Date.now,
     connect: (host, port) => net.connect({ host, port }) as any,
     onChange: () => {}, onLog: () => {}, onProgress: () => {},
     onHeartbeat: (h) => { fine.push(h.fine); moves.push(h.move); },
     write: (s, o, d) => got.set(s.id, Buffer.concat([(got.get(s.id) ?? Buffer.alloc(0)).subarray(0, o), Buffer.from(d, 'base64')])),
   });
+  let p = dial();
   const h = setInterval(() => p.tick(), 500);
   try {
     p.setWatching(true);
@@ -201,6 +208,23 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
     expect(Number(info.format.duration)).toBeGreaterThan(9);
     execSync('ffmpeg -v error -y -ss 5 -i /tmp/scaricato.mp4 -frames:v 1 /tmp/f.png && convert /tmp/f.png -resize 300x -quality 55 /tmp/f.jpg');
     console.log('\n@@FOTO fotogramma ' + fs.readFileSync('/tmp/f.jpg').toString('base64') + '\n');
+    // La Wi-Fi si spegne e torna: il genitore deve ritrovare la porta aperta sulla rete nuova.
+    const before = wifi();
+    console.log('Wi-Fi', before, 'porte', doors());
+    expect(before).toBeGreaterThan(0);
+    sh('svc wifi disable');
+    await sleep(6000);
+    sh('svc wifi enable');
+    await until(() => wifi() > 0 && wifi() !== before, 60000, 'Wi-Fi tornata');
+    await sleep(5000);
+    console.log('Wi-Fi tornata', wifi(), 'porte', doors());
+    p.stop();
+    p = dial();
+    p.setWatching(true);
+    await until(() => p.state === 'live' && p.video === 'live', 40000, 'ricollegato dopo la Wi-Fi');
+    shot('bimbo-ricollegato');
+    expect(doors().length).toBe(2);
+    expect(doors().filter((n) => n && n !== wifi()), 'porte rimaste sulla rete vecchia').toEqual([]);
   } finally {
     clearInterval(h);
     p.stop();
@@ -508,6 +532,7 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     expect(notes()).not.toContain('channel=interrotto');
     // La libreria non chiude più l'app per un errore, ma qui non ce ne devono proprio essere.
     const failed = adb('logcat', '-d', '-s', 'WebRTCModule:E').toString();
+    console.log('video cercato troppo presto:', adb('logcat', '-d', '-s', 'com.oney.WebRTCModule.WebRTCModule:W').toString().slice(0, 1500));
     console.log('errori WebRTC:', failed.slice(0, 3000));
     expect(failed).not.toContain('WebRTC call failed');
     await tapAt(540, 2048);
