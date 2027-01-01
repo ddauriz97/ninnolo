@@ -134,8 +134,9 @@ const memory = (when: string) =>
 /** Il numero che Android dà alla Wi-Fi di adesso: cambia ogni volta che si riaccende. */
 const wifi = () => Number(/network\{(\d+)\}[^\n]*WIFI CONNECTED/.exec(sh('dumpsys connectivity'))?.[1] ?? 0);
 /** Su quale rete ascoltano le porte di Ninnolo; 0 = su tutte. */
+let main = 47650;
 const doors = () =>
-  sh('ss -tlne').split('\n').filter((l) => /:4765\d\s/.test(l))
+  sh('ss -tlne').split('\n').filter((l) => l.includes(`:${main} `) || l.includes(':47651 '))
     .map((l) => Number(/fwmark:(0x[0-9a-f]+)/.exec(l)?.[1] ?? 0) & 0xffff);
 const crashes = () => adb('logcat', '-d', '-b', 'crash').toString();
 const probe = (f: string) =>
@@ -183,6 +184,12 @@ it('telefono del bimbo: video, zoom, cronologia e filmato scaricato', async () =
   shot('bimbo-qr');
   expect(saved()).toBe('');
   const pairing = { ...decodePairing(code!)!, addresses: ['127.0.0.1'] };
+  // Se la porta solita è occupata Ninnolo ne usa un'altra e la scrive nel codice: la si segue, come fa un telefono vero.
+  if (pairing.port !== 47650) {
+    console.log('porta solita occupata, si usa la', pairing.port, sh('ss -tanp | grep 47650 || true'));
+    adb('forward', `tcp:${pairing.port}`, `tcp:${pairing.port}`);
+    main = pairing.port;
+  }
   const got = new Map<string, Buffer>();
   const fine: number[][] = [];
   const moves: number[] = [];
