@@ -5,10 +5,13 @@ on:
       ascolto:
         description: Misura solo la memoria del genitore in ascolto, per questi minuti (0 = prova completa)
         default: '0'
+      prima:
+        description: Commit di cui provare l'app con le prove di adesso, per vedere se riproducono un guasto vecchio
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: prova-${{ github.ref }}-${{ inputs.ascolto }}-${{ github.sha }}
+  group: prova-${{ github.ref }}-${{ inputs.ascolto }}-${{ github.sha }}-${{ inputs.prima }}
   cancel-in-progress: true
 # Codice finto, usato solo tra l'emulatore e il telefono simulato.
 env:
@@ -20,6 +23,14 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+      - name: App di un commit precedente
+        if: inputs.prima != ''
+        env:
+          PRIMA: ${{ inputs.prima }}
+        run: |
+          git fetch -q --depth=1 origin "$PRIMA"
+          git rm -rq --cached src patches modules && rm -rf src patches modules
+          git checkout FETCH_HEAD -- src patches modules
       - uses: actions/setup-node@v4
         with:
           node-version: 22

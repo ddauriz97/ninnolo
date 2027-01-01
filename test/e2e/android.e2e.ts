@@ -29,10 +29,42 @@ async function until(f: () => boolean | Promise<boolean>, ms: number, what: stri
   while (!(await f())) {
     if (Date.now() > end) {
       shot('scaduto-' + what);
+      diagnose();
       throw new Error('scaduto: ' + what);
     }
     await sleep(200);
   }
+}
+/** Cosa stava facendo l'app quando non ha risposto: le funzioni in corso e le ultime righe del registro. */
+function diagnose() {
+  try {
+    const id = sh(`pidof ${APP}`).trim();
+    sh(`kill -3 ${id}; sleep 3`);
+    const trace = sh('cat /data/anr/$(ls -t /data/anr | head -1)');
+    for (const name of ['"main"', 'mqt_v_js', 'mqt_v_native', 'pool-'])
+      for (const part of trace.split('\n\n').filter((x) => x.startsWith(name.startsWith('"') ? name : `"${name}`)).slice(0, 3))
+        console.log('FILO', part.split('\n').filter((l) => /^"|^  (at|-|native)/.test(l)).slice(0, 22).join('\n'));
+    console.log('REGISTRO', sh(`logcat -d --pid=${id} | tail -70`));
+  } catch (e) {
+    console.log('diagnosi non riuscita', e);
+  }
+}
+/** Falso se al centro dello schermo è tutto nero. */
+function picture() {
+  const png = PNG.sync.read(screen());
+  let sum = 0;
+  for (let i = 0; i < 400; i++) {
+    const x = Math.floor(png.width * (0.3 + 0.4 * ((i % 20) / 20)));
+    const y = Math.floor(png.height * (0.38 + 0.16 * (Math.floor(i / 20) / 20)));
+    sum += png.data[(y * png.width + x) * 4]!;
+  }
+  return sum / 400 > 25;
+}
+/** Il video deve comparire entro pochi secondi; si annota quanto ci mette. */
+async function seen(what: string) {
+  const from = Date.now();
+  await until(picture, 12000, 'video nero ' + what);
+  return Math.round((Date.now() - from) / 100) / 10;
 }
 const screen = () => adb('exec-out', 'screencap', '-p');
 /** Le immagini finiscono nel registro della build, in piccolo. */
@@ -118,6 +150,12 @@ beforeAll(() => {
   // Le macchine di prova sono lente: niente finestre "non risponde" di altre app.
   sh('settings put global hide_error_dialogs 1; am force-stop com.google.android.apps.nexuslauncher');
   adb('forward', 'tcp:47650', 'tcp:47650');
+  // Senza Wi-Fi l'app ha ragione a non trovare nessuno: si aspetta che il telefono simulato l'abbia.
+  for (let i = 0; i < 60 && !wifi(); i++) {
+    if (i % 20 === 10) sh('svc wifi disable; sleep 2; svc wifi enable');
+    execSync('sleep 2');
+  }
+  console.log('Wi-Fi del telefono simulato:', wifi());
 });
 afterAll(() => {
   console.log('CRASH:', crashes().slice(0, 6000) || 'nessuno');
@@ -386,10 +424,20 @@ it('telefono del genitore: onda, cronologia, copia e revisione', async () => {
     shot('intero');
     sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
     await sleep(3000);
+    console.log('girato, video dopo', await seen('girato'));
     shot('intero-girato');
     // Raddrizzando il telefono il video torna piccolo da solo.
     sh('settings put system user_rotation 0');
     await sleep(2500);
+    // Avanti e indietro tra piccolo e schermo intero: nessuna volta deve restare nero.
+    const waits: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      await tapAt(986, 1325);
+      await sleep(1200);
+      waits.push(await seen('intero'));
+      await back();
+    }
+    console.log('schermo intero, attese:', waits.join(' '));
     await tapAt(911, 194);
     await untilWindows(2);
     shot('regola');
