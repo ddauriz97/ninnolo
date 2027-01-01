@@ -72,14 +72,108 @@ DA SAPERE
 neonato,bimbo,bebè,telecamera,pianto,nanna,culla,cameretta,genitori,wifi,ascolto,sonno,bambino
 ```
 
-**Novità** (solo dagli aggiornamenti in poi)
+**Novità** (4000), per la versione 1.1.0
+```
+Ninnolo ha una grafica tutta nuova, anche in orizzontale, e ora puoi calmare il bimbo da lontano.
+
+• Tieni premuto «Parla» e il bimbo ti sente.
+• Fai partire una ninna nanna, un fruscio o la tua voce registrata. Può partire anche da sola quando c'è rumore.
+• Accendi una luce calda nella stanza dal tuo telefono.
+• Se vuoi, ricevi un avviso quando il bimbo si muove in silenzio e una notifica per ogni rumore.
+• Se fermi il monitor nella stanza, hai 2 minuti per smettere anche sull'altro telefono prima che suoni l'allarme.
+• Se la Wi-Fi cade e torna, i due telefoni si ritrovano meglio.
+
+Aggiorna tutti e due i telefoni: Parla, ninna nanna e luce funzionano solo se entrambi hanno questa versione.
+```
+
+## Testi (inglese, Stati Uniti)
+
+**Nome** (30)
+```
+Ninnolo: baby monitor
+```
+
+**Sottotitolo** (30)
+```
+Audio and video, no account
+```
+
+**Testo promozionale** (170)
+```
+Two phones, one QR code, and you hear your baby's room. Free, no account and no ads: audio and video stay on your own network.
+```
+
+**Descrizione** (4000)
+```
+Ninnolo turns two phones into a baby monitor. One stays in the baby's room, the other stays with you.
+
+HOW IT WORKS
+• Put both phones on the same Wi-Fi, or use the hotspot of one of them.
+• In the baby's room, tap "With the baby", frame the crib and tap "Connect the other phone": a QR code appears.
+• On the other phone, tap "With me" and scan the code. Without a camera you can type 8 digits.
+• When you read "No noise" you are listening, and you can lock your phone: the sound keeps playing.
+
+IT TELLS YOU WHEN SOMETHING IS WRONG
+• If the sound stops for 10 seconds, your phone rings and vibrates while it tries to reconnect. You can also choose 20 or 30 seconds.
+• If you stop the monitor in the room yourself, you have 2 minutes to stop the other phone too before it rings.
+• The alarm starts softly and grows louder: choose from three sounds.
+• It tells you if the microphone in the room has stopped or if that phone is running low on battery.
+• If the video freezes it says so, instead of showing you an old picture.
+
+YOU DECIDE WHAT TO HEAR
+• Sound, vibration or both. Mute with one tap: the alarm still rings.
+• Vibration starts with soft, medium or loud noises: you choose.
+• The list of the night shows when there was noise and the longest pause.
+• Double-tap the video to zoom in, then drag to move around.
+• Video and audio, or audio only.
+• Up to 4 phones listening at the same time.
+• If you like, it also tells you when your baby moves silently, and sends a notification for each noise.
+• The screen in the baby's room goes dark by itself, so the video continues without lighting up the room.
+
+SOOTHE FROM WHERE YOU ARE
+• Hold "Talk" and your baby hears you.
+• Play a lullaby, white noise or your own recorded voice. It can also start by itself when there is noise.
+• Turn on a warm light on the screen of the phone in the room.
+
+EVERYTHING STAYS BETWEEN YOUR PHONES
+• No account, no ads, no purchases.
+• Audio and video are encrypted and travel only over your local network. There is no server.
+• Only someone who scans your QR code, or knows its 8 digits, can connect.
+
+GOOD TO KNOW
+• You need two devices.
+• In total darkness the video shows nothing: a small light is enough.
+• The video stops if you lock the phone in the baby's room. The audio does not.
+• An iPhone or iPad in the baby's room cannot record yet: you hear and see live only.
+• Keep the baby's phone plugged in and the volume of yours up.
+• Ninnolo is not a medical device, does not monitor breathing and does not replace an adult.
+```
+
+**Parole chiave** (100)
+```
+infant,newborn,nursery,crib,camera,cry,sleep,lullaby,parents,wifi,listen,night,toddler,nanny,cam
+```
+
+**Novità** (4000), per la versione 1.1.0
+```
+Ninnolo has a brand new look, in landscape too, and now you can soothe your baby from where you are.
+
+• Hold "Talk" and your baby hears you.
+• Play a lullaby, white noise or your own recorded voice. It can also start by itself when there is noise.
+• Turn on a warm light in the baby's room from your phone.
+• If you like, get an alert when your baby moves silently and a notification for each noise.
+• If you stop the monitor in the room, you have 2 minutes to stop the other phone too before the alarm rings.
+• When the Wi-Fi drops and comes back, the two phones find each other more easily.
+
+Update both phones: Talk, lullabies and the light only work if both have this version.
+```
 
 ## Dati della scheda
 
 | Campo | Valore |
 | --- | --- |
 | Lingua principale | Italiano |
-| Lingue dell'app | 37, scelte da sole in base al telefono; inglese se la lingua manca. Questa scheda è solo in italiano: App Store Connect permette di aggiungerne altre |
+| Lingue dell'app | 37, scelte da sole in base al telefono; inglese se la lingua manca. La scheda è in italiano e in inglese: App Store Connect permette di aggiungerne altre |
 | Categoria | Stile di vita; secondaria Utility. Non Medicina: porta controlli più severi (regola 1.4.1) |
 | Prezzo | Gratis |
 | URL privacy | https://github.com/ddauriz97/ninnolo/blob/main/PRIVACY.md |
@@ -129,13 +223,16 @@ PNG o JPEG, senza trasparenza, da 1 a 10 per formato.
 | iPhone 6,9" | 1320 × 2868 | Consigliato |
 | iPad 13" | 2064 × 2752 oppure 2048 × 2732 | Sì, perché l'app funziona su iPad |
 
-**Da rifare**: quelli pronti mostrano la grafica della versione 1.0.
+Pronti per la versione 1.1.0 in italiano (`store/screenshots/it/`) e in inglese (`store/screenshots/en/`), sei per
+formato, nell'ordine in cui caricarli:
 
-- `store/screenshots/iphone-6.3/`: 1206 × 2622
-- `store/screenshots/ipad-13/`: 2048 × 2732
+- `iphone-6.9/`: 1320 × 2868
+- `iphone-6.3/`: 1206 × 2622
+- `ipad-13/`: 2048 × 2732
 
-Sono schermate vere dell'app nel simulatore, con un telefono del bimbo simulato (solo audio) e un indirizzo di
-esempio nel QR. Una schermata con il video va fatta con due telefoni veri.
+Sono schermate vere dell'app nel simulatore, in una cornice con un titolo. Il telefono nella stanza è simulato: dati,
+immagine della culla e indirizzo nel QR sono d'esempio. Mostrano quello che fa un iPhone nella stanza, quindi senza
+filmati e senza riconoscimento del pianto.
 
 Da aprile 2027 Apple chiede anche gli screenshot per iPhone Duo.
 
